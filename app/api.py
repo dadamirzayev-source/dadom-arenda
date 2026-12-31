@@ -129,7 +129,7 @@ def pay_out(p: Payment) -> dict:
 def lease_out(x: Lease, full: bool = False) -> dict:
     b = state(x)
     c = claimed(x)
-    out = dict(id=x.id, flat_id=x.flat_id, flat=x.flat.title, icon=x.flat.icon, tenant_name=x.tenant_name, tenant_phone=x.tenant_phone,
+    out = dict(id=x.id, flat_id=x.flat_id, flat=x.flat.title, icon=x.flat.icon, photo=x.flat.photo, tenant_name=x.tenant_name, tenant_phone=x.tenant_phone,
                connected=x.tenant_id is not None, start=x.start, end=x.end, pay_day=x.pay_day, currency=x.currency,
                price=x.price, deposit=x.deposit, registered=x.registered, registered_until=x.registered_until,
                status=x.status, ended_on=x.ended_on, deposit_returned=x.deposit_returned, debt=b.debt,
@@ -142,7 +142,7 @@ def lease_out(x: Lease, full: bool = False) -> dict:
 
 
 def flat_out(f: Flat) -> dict:
-    return dict(id=f.id, title=f.title, address=f.address, cadastre=f.cadastre, note=f.note, accounts=f.accounts, icon=f.icon)
+    return dict(id=f.id, title=f.title, address=f.address, cadastre=f.cadastre, note=f.note, accounts=f.accounts, icon=f.icon, photo=f.photo)
 
 
 def tenant_out(x: Lease) -> dict:
@@ -274,6 +274,37 @@ async def flat_hide(flat_id: int, w: Boss, s: S):
     log(s, w.user.tg_id, "flat_archived", flat=f.id)
     await s.commit()
     return {"ok": True}
+
+
+async def _set_photo(s, f: Flat, name: str | None) -> dict:
+    old, f.photo = f.photo, name
+    await s.commit()
+    if old:
+        (photos.FOLDER / old).unlink(missing_ok=True)
+    return flat_out(f)
+
+
+@api.post("/flats/{flat_id}/photo")
+async def flat_photo_set(flat_id: int, w: Boss, s: S, photo: Annotated[UploadFile, File()]):
+    f = await need_flat(s, flat_id)
+    try:
+        name = await photos.save(await photo.read(photos.MAX_BYTES + 1), 1000)
+    except ValueError:
+        raise HTTPException(422, "photo_bad")
+    return await _set_photo(s, f, name)
+
+
+@api.delete("/flats/{flat_id}/photo")
+async def flat_photo_del(flat_id: int, w: Boss, s: S):
+    return await _set_photo(s, await need_flat(s, flat_id), None)
+
+
+@api.get("/flats/{flat_id}/photo")
+async def flat_photo(flat_id: int, w: Boss, s: S):
+    f = await need_flat(s, flat_id)
+    if not f.photo or not (photos.FOLDER / f.photo).exists():
+        raise HTTPException(404, "not_found")
+    return FileResponse(photos.FOLDER / f.photo, media_type="image/jpeg", headers={"Cache-Control": "private, no-cache"})
 
 
 @api.post("/flats/{flat_id}/lease", status_code=201)

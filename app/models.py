@@ -32,6 +32,7 @@ class Flat(Base):
     # {"electricity": "...", "gas": "...", "water": "...", "waste": "...", "other": "..."}
     accounts: Mapped[dict[str, str]] = mapped_column(JSON, default=dict)
     icon: Mapped[int] = mapped_column(Integer, default=0)  # какой домик показывать
+    photo: Mapped[str | None] = mapped_column(String(80))
     archived: Mapped[bool] = mapped_column(default=False)
     leases: Mapped[list["Lease"]] = relationship(back_populates="flat", order_by="Lease.id.desc()")
 

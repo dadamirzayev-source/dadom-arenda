@@ -8,6 +8,7 @@ import { createRoot } from 'react-dom/client';
 import { Ctx, api, makeT, tg } from './lib.js';
 import * as Owner from './owner.jsx';
 import { Tenant } from './tenant.jsx';
+import { Icon } from './icons.jsx';
 import { Wait } from './ui.jsx';
 
 const TABS = ['home', 'flats', 'money', 'settings'];
@@ -69,7 +70,7 @@ function App() {
           <>
             <main key={stack.length + at.page + (at.id || '')}><Page {...at} /></main>
             {TABS.includes(at.page) && (
-              <nav>{TABS.map((k) => <button type="button" key={k} aria-current={k === at.page ? 'page' : undefined} onClick={() => go(k)}>{k === 'money' ? t.cash : t[k]}</button>)}</nav>
+              <nav>{TABS.map((k) => <button type="button" key={k} aria-current={k === at.page ? 'page' : undefined} onClick={() => go(k)}><Icon k={k} s={28} />{k === 'money' ? t.cash : t[k]}</button>)}</nav>
             )}
           </>
         )}

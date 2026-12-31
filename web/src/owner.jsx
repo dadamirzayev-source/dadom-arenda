@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { KINDS, SHORT, addYear, api, copy, daysBetween, num, parts, phoneView, sendMeters, tg, useApp, useLoad } from './lib.js';
 import { Act, Area, Ask, Check, CopyRow, Input, MeterFields, Meters, Money, Pick, Row, Sheet, Wait } from './ui.jsx';
-import { HOUSES, House } from './house.jsx';
+import { FlatPic, HOUSES, House } from './house.jsx';
+import { Calm, Icon, Logo, Skyline } from './icons.jsx';
+import building from './img/building.webp';
 
 const Sums = ({ v, empty }) => {
   const { t } = useApp();
@@ -40,34 +42,56 @@ export function Home() {
     return <div className="empty"><House /><h1>{t.firstFlat}</h1><p>{t.firstFlatText}</p><button type="button" className="main" onClick={() => go('flat-form')}>{t.addFlat}</button></div>;
   }
   const list = todo(data.leases, t, me.today);
+  const few = total <= 2;
   const short = (iso) => `${parts(iso)[2]} ${SHORT[t.lang][parts(iso)[1] - 1]}`;
+  const badge = (x) => (x.overdue_days ? ['bad', t.overdue(t.days(x.overdue_days))] : x.debt ? ['pay', t.payOn(t.today)] : ['', x.next_due ? t.payOn(short(x.next_due)) : t.leased]);
+  const cards = [
+    ...active.map((x) => ({ id: x.flat_id, title: x.flat, icon: x.icon, photo: x.photo, on: true, who: x.tenant_name, badge: badge(x) })),
+    ...data.free.map((f) => ({ id: f.id, title: f.title, icon: f.icon, photo: f.photo, on: false, badge: ['free', t.free] })),
+  ];
+  const owes = data.debt.UZS || data.debt.USD;
   return (
     <>
-      <header className="hero">
-        <p>{t.monthly}</p>
-        <h1 className="big">{data.monthly.UZS || !data.monthly.USD ? t.money(data.monthly.UZS, 'UZS') : ''}{data.monthly.USD ? <em>{data.monthly.UZS ? '+ ' : ''}{t.money(data.monthly.USD, 'USD')}</em> : null}</h1>
-        <p>{t.rented(active.length, total)}</p>
+      <header className="brand">
+        <img src={building} alt="" />
+        <div className="name"><Logo /><b>ARENDA<br />KVARTIR</b></div>
+        <p>{t.brand}</p>
       </header>
-      <div className="windows">
-        {active.map((x) => (
-          <button type="button" key={x.id} onClick={() => go('flat', { id: x.flat_id })}><House n={x.icon} /><span>{x.flat.split(',')[0]}</span>
-            {x.overdue_days ? <b className="late">{t.debt}</b> : <b>{x.debt ? t.today : x.next_due ? short(x.next_due) : ''}</b>}</button>
-        ))}
-        {data.free.map((f) => <button type="button" key={'f' + f.id} onClick={() => go('flat', { id: f.id })}><House n={f.icon} on={false} /><span>{f.title.split(',')[0]}</span><b>{t.free}</b></button>)}
-      </div>
-      <div className="pair">
-        <button type="button" onClick={() => go('money')}><small>{t.owe}</small><b className={data.debt.UZS || data.debt.USD ? 'red' : 'blue'}><Sums v={data.debt} empty={t.noDebts} /></b></button>
-        <div><small>{t.deposits}</small><b><Sums v={data.deposits} empty={t.no} /></b></div>
-      </div>
-      <div className="pad"><section><h2>{t.next}</h2>
-        {!list.length && <p style={{ color: 'var(--soft)' }}>{t.nothing}</p>}
-        {list.map((i) => (
-          <button type="button" className="todo" key={i.key} onClick={() => (i.kind === 'claim' ? go('claim', { id: i.x.claim.id }) : go('flat', { id: i.x.flat_id }))}>
-            <time dateTime={i.date}><b>{parts(i.date)[2]}</b>{SHORT[t.lang][parts(i.date)[1] - 1]}</time>
-            <span><strong>{i.what}</strong><small className={i.red ? 'red' : ''}>{i.note}</small></span>
+      <div className="stack">
+        <section className="income">
+          <span className="tile"><Icon k="calendar" s={32} /></span>
+          <div><p>{t.monthly}</p>
+            <h1>{data.monthly.UZS || !data.monthly.USD ? t.money(data.monthly.UZS, 'UZS') : ''}{data.monthly.USD ? <em>{data.monthly.UZS ? '+ ' : ''}{t.money(data.monthly.USD, 'USD')}</em> : null}</h1>
+            <p>{t.rented(active.length, total)}</p></div>
+          <Skyline />
+        </section>
+        <div className={few ? 'homes' : 'homes many'}>
+          {cards.map((c) => (
+            <button type="button" className="home" key={c.id} onClick={() => go('flat', { id: c.id })}>
+              <FlatPic id={c.id} photo={c.photo} n={c.icon} on={c.on} />
+              <span className="info"><strong>{c.title}</strong>{c.who && <small>{c.who}</small>}<span className={`badge ${c.badge[0]}`}>{c.badge[1]}</span></span>
+              <Icon k="next" />
+            </button>
+          ))}
+        </div>
+        <div className="twin">
+          <button type="button" className={owes ? 'owe' : 'ok'} onClick={() => go('money')}>
+            <span className="tile"><Icon k="money" /></span><small>{t.owe}</small>
+            <b><Sums v={data.debt} empty={<>{t.noDebts} <span className="tick"><Icon k="check" s={16} w={3} /></span></>} /></b>
           </button>
-        ))}
-      </section></div>
+          <div><span className="tile"><Icon k="shield" /></span><small>{t.deposits}</small><b><Sums v={data.deposits} empty={t.no} /></b></div>
+        </div>
+        <section className="panel">
+          <h2><span className="tile"><Icon k="list" /></span>{t.next}</h2>
+          {!list.length && <div className="none"><p>{t.nothing}</p><Calm /></div>}
+          {list.map((i) => (
+            <button type="button" className="todo" key={i.key} onClick={() => (i.kind === 'claim' ? go('claim', { id: i.x.claim.id }) : go('flat', { id: i.x.flat_id }))}>
+              <time dateTime={i.date}><b>{parts(i.date)[2]}</b>{SHORT[t.lang][parts(i.date)[1] - 1]}</time>
+              <span><strong>{i.what}</strong><small className={i.red ? 'red' : ''}>{i.note}</small></span>
+            </button>
+          ))}
+        </section>
+      </div>
     </>
   );
 }
@@ -79,18 +103,18 @@ export function Flats() {
     <>
       <header className="top"><h1>{t.flats}</h1><button type="button" className="soft" onClick={() => go('flat-form')}>{t.add}</button></header>
       {!data ? <Wait {...{ error, reload }} /> : (
-        <div style={{ padding: '0 20px' }}>
+        <div className="cards">
           {!data.length && <div className="empty"><p>{t.firstFlat}</p></div>}
           {data.map((f) => {
             const x = f.lease;
             return (
               <button type="button" className="card" key={f.id} onClick={() => go('flat', { id: f.id })}>
-                <House n={f.icon} on={!!x} />
+                <FlatPic id={f.id} photo={f.photo} n={f.icon} on={!!x} />
                 <div><strong>{f.title}</strong>
                   {x ? (
                     <><span>{x.tenant_name}</span><small>{x.end ? `${t.until}: ${t.date(x.end)}` : t.openEnded}</small>
                       <span className="ends"><span>{t.money(x.price, x.currency)}</span>{x.overdue_days ? <span className="red">{t.debt}</span> : x.next_due && <span className="blue">{t.date(x.next_due)}</span>}</span></>
-                  ) : <span className="red" style={{ fontWeight: 600 }}>{t.free}</span>}
+                  ) : <span className="badge free">{t.free}</span>}
                 </div>
               </button>
             );
@@ -106,11 +130,17 @@ export function FlatForm({ flat }) {
   const [f, set] = useState(flat || { title: '', address: '', cadastre: '', note: '', accounts: {}, icon: null });
   const [bad, setBad] = useState(false);
   const [ask, setAsk] = useState(false);
+  const [file, setFile] = useState(null); // null: не трогали, false: убрать, иначе новый файл
+  const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
   const put = (k) => (v) => set({ ...f, [k]: v });
   const save = async () => {
     if (!f.title.trim()) { setBad(true); say(t.e_required, true); return; }
     const { title, address, cadastre, note, accounts, icon } = f;
     const r = await api(flat ? `/flats/${flat.id}` : '/flats', { method: flat ? 'PUT' : 'POST', body: { title, address, cadastre, note, accounts, icon } });
+    try {
+      if (file) { const form = new FormData(); form.append('photo', file); await api(`/flats/${r.id}/photo`, { method: 'POST', form }); }
+      if (file === false && flat?.photo) await api(`/flats/${r.id}/photo`, { method: 'DELETE' });
+    } catch (e) { say(t.err(e.message), true); } // сама квартира уже сохранена
     if (flat) back(); else swap('flat', { id: r.id });
   };
   return (
@@ -118,6 +148,10 @@ export function FlatForm({ flat }) {
       <Top title={flat ? t.editFlat : t.newFlat} />
       <div className="pad">
         <Input label={t.flatTitle} hint={t.flatTitleHint} error={bad && !f.title.trim()} value={f.title} set={put('title')} maxLength={120} />
+        <div className="field"><label>{t.flatPhoto}</label>
+          <div className="shot">{preview ? <img className="pic" src={preview} alt="" /> : <FlatPic id={flat?.id} photo={file === false ? null : flat?.photo} n={f.icon ?? 0} />}
+            <div><label className="soft pickfile"><input type="file" accept="image/*" onChange={(e) => e.target.files[0] && setFile(e.target.files[0])} />{file || (flat?.photo && file !== false) ? t.changePhoto : t.addPhoto}</label>
+              {(file || (flat?.photo && file !== false)) && <button type="button" className="quiet red" onClick={() => setFile(false)}>{t.removePhoto}</button>}</div></div></div>
         <div className="field"><label>{t.icon}</label>
           <div className="houses" role="group" aria-label={t.icon}>{Array.from({ length: HOUSES }, (_, i) => <button type="button" key={i} aria-pressed={f.icon === i} aria-label={`${t.icon} ${i + 1}`} onClick={() => put('icon')(i)}><House n={i} /></button>)}</div>
           {f.icon === null && <small>{t.iconHint}</small>}</div>
@@ -147,7 +181,7 @@ export function FlatPage({ id }) {
   const stages = x ? [['in', t.metersIn], ['out', t.metersOut]].map(([s, name]) => [s, name, x.meters.filter((m) => m.stage === s)]) : [];
   return (
     <>
-      <header className="hero"><button type="button" className="quiet" style={{ color: '#dbe3ff', padding: 0 }} onClick={() => go('flats')}>‹ {t.flats}</button><div className="named"><House n={f.icon} on={!!x} /><div><h1>{f.title}</h1>{f.address && <p>{f.address}</p>}</div></div></header>
+      <header className="hero"><button type="button" className="quiet" style={{ color: '#dbe3ff', padding: 0 }} onClick={() => go('flats')}>‹ {t.flats}</button><div className="named"><FlatPic id={f.id} photo={f.photo} n={f.icon} on={!!x} /><div><h1>{f.title}</h1>{f.address && <p>{f.address}</p>}</div></div></header>
       {x && (
         <div className="tenant">
           <div className="who"><div><strong>{x.tenant_name}</strong>{phoneView(x.tenant_phone)}<br />{x.connected ? t.connected : t.notConnected}</div>
@@ -338,7 +372,7 @@ function Debtors({ go }) {
   return (
     <>
       <div><small>{t.owe}</small><div className="big red"><Sums v={data.debt} /></div></div>
-      <div>{list.map((x) => (
+      <div className="panel">{list.map((x) => (
         <button type="button" className="todo" style={{ gridTemplateColumns: 'minmax(0, 1fr) auto' }} key={x.id} onClick={() => go('flat', { id: x.flat_id })}>
           <span><strong>{x.tenant_name}</strong><small>{x.flat}{x.status === 'ended' ? `, ${t.left}` : ''}</small><br /><small className={x.overdue_days ? 'red' : ''}>{x.overdue_days ? t.overdue(t.days(x.overdue_days)) : t.today}</small></span><b>{t.money(x.debt, x.currency)}</b>
         </button>
@@ -358,7 +392,7 @@ function Payments({ go }) {
       <span><strong>{p.tenant_name}</strong><small>{t.date(p.paid_on)}, {p.flat}{p.source === 'deposit' ? `, ${t.fromDeposit}` : ''}</small></span><b className="blue">{t.money(p.amount, p.currency)}</b>
     </button>
   );
-  return <>{wait.length > 0 && <section className="tip"><h2>{t.confirmWait}</h2>{wait.map(row)}</section>}<div>{data.filter((p) => p.status !== 'claimed').map(row)}</div></>;
+  return <>{wait.length > 0 && <section className="tip"><h2>{t.confirmWait}</h2>{wait.map(row)}</section>}<div className="panel">{data.filter((p) => p.status !== 'claimed').map(row)}</div></>;
 }
 
 export function Claim({ id }) {

@@ -1,5 +1,5 @@
 export const ru = {
-  home: 'Главная', flats: 'Квартиры', cash: 'Деньги', settings: 'Настройки',
+  brand: 'Управление арендой квартир', leased: 'Сдана', flatPhoto: 'Фото квартиры', addPhoto: 'Выбрать фото', changePhoto: 'Заменить фото', removePhoto: 'Убрать фото', payOn: (d) => `платит ${d}`, home: 'Главная', flats: 'Квартиры', cash: 'Деньги', settings: 'Настройки',
   monthly: 'Аренда в месяц', rented: (a, b) => `Сдано ${a} из ${b}`, free: 'Свободна', owe: 'Вам должны за аренду', deposits: 'Залоги у вас',
   noDebts: 'Долгов нет', next: 'Ближайшие дела', nothing: 'Срочных дел нет', firstFlat: 'Добавьте первую квартиру',
   firstFlatText: 'Потом её можно будет сдать и подключить арендатора.', addFlat: 'Добавить квартиру',
@@ -32,7 +32,7 @@ export const ru = {
 };
 
 export const uz = {
-  home: 'Asosiy', flats: 'Kvartiralar', cash: 'Pul', settings: 'Sozlamalar',
+  brand: 'Kvartira ijarasini boshqarish', leased: 'Ijarada', flatPhoto: 'Kvartira rasmi', addPhoto: 'Rasm tanlash', changePhoto: 'Rasmni almashtirish', removePhoto: 'Rasmni olib tashlash', payOn: (d) => `to‘lov ${d}`, home: 'Asosiy', flats: 'Kvartiralar', cash: 'Pul', settings: 'Sozlamalar',
   monthly: 'Oylik ijara', rented: (a, b) => `${b} tadan ${a} tasi ijarada`, free: 'Bo‘sh', owe: 'Ijara bo‘yicha sizga qarz', deposits: 'Sizdagi garovlar',
   noDebts: 'Qarz yo‘q', next: 'Yaqin ishlar', nothing: 'Shoshilinch ish yo‘q', firstFlat: 'Birinchi kvartirani qo‘shing',
   firstFlatText: 'Keyin uni ijaraga berib, ijarachini ulash mumkin.', addFlat: 'Kvartira qo‘shish',

@@ -3,7 +3,7 @@ import time
 
 from PIL import Image
 
-from app import jobs
+from app import jobs, photos
 from tests.conftest import ADMIN, AZIZ, OWNER, STRANGER, sign
 
 
@@ -228,3 +228,19 @@ async def test_each_flat_gets_own_house(api):
     f = await add()
     assert (await api(OWNER, "PUT", f"/flats/{f['id']}", json={"title": "К", "icon": 7}))["icon"] == 7
     await api(OWNER, "POST", "/flats", 422, json={"title": "К", "icon": 8})
+
+
+async def test_flat_photo(api):
+    f = await api(OWNER, "POST", "/flats", 201, json={"title": "7-35"})
+    buf = io.BytesIO()
+    Image.new("RGB", (2000, 1500), "tan").save(buf, "JPEG")
+    url = f"/flats/{f['id']}/photo"
+    first = (await api(OWNER, "POST", url, files={"photo": ("a.jpg", buf.getvalue())}))["photo"]
+    second = (await api(OWNER, "POST", url, files={"photo": ("a.jpg", buf.getvalue())}))["photo"]
+    assert first != second and len(list(photos.FOLDER.glob(first))) == 0
+    assert Image.open(io.BytesIO(await api(OWNER, "GET", url))).size == (1000, 750)
+    await api(AZIZ, "GET", url, 403)
+    await api(OWNER, "POST", url, 422, files={"photo": ("a.jpg", b"text")})
+    assert (await api(OWNER, "PUT", f"/flats/{f['id']}", json={"title": "7-36"}))["photo"] == second
+    assert (await api(OWNER, "DELETE", url))["photo"] is None
+    await api(OWNER, "GET", url, 404)
