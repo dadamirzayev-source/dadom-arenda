@@ -43,7 +43,6 @@ class FlatIn(BaseModel):
     address: Text = ""
     cadastre: Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)] = ""
     note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)] = ""
-    icon: int | None = Field(None, ge=0, le=7)
     accounts: dict[str, Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)]] = {}
 
     @field_validator("accounts")
@@ -131,7 +130,7 @@ def pay_out(p: Payment) -> dict:
 def lease_out(x: Lease, full: bool = False) -> dict:
     b = state(x)
     c = claimed(x)
-    out = dict(id=x.id, flat_id=x.flat_id, flat=x.flat.title, icon=x.flat.icon, photo=x.flat.photo, tenant_name=x.tenant_name, tenant_phone=x.tenant_phone,
+    out = dict(id=x.id, flat_id=x.flat_id, flat=x.flat.title, photo=x.flat.photo, tenant_name=x.tenant_name, tenant_phone=x.tenant_phone,
                connected=x.tenant_id is not None, start=x.start, end=x.end, pay_day=x.pay_day, currency=x.currency,
                price=x.price, deposit=x.deposit, registered=x.registered, registered_until=x.registered_until,
                status=x.status, ended_on=x.ended_on, deposit_returned=x.deposit_returned, debt=b.debt,
@@ -144,7 +143,7 @@ def lease_out(x: Lease, full: bool = False) -> dict:
 
 
 def flat_out(f: Flat) -> dict:
-    return dict(id=f.id, title=f.title, address=f.address, cadastre=f.cadastre, note=f.note, accounts=f.accounts, icon=f.icon, photo=f.photo)
+    return dict(id=f.id, title=f.title, address=f.address, cadastre=f.cadastre, note=f.note, accounts=f.accounts, photo=f.photo)
 
 
 def tenant_out(x: Lease) -> dict:
@@ -242,12 +241,7 @@ async def flats(w: Boss, s: S):
 
 @api.post("/flats", status_code=201)
 async def flat_add(body: FlatIn, w: Boss, s: S):
-    data = body.model_dump()
-    if body.icon is None:
-        # Берём самый редкий домик, чтобы соседние квартиры не совпадали
-        used = list(await s.scalars(select(Flat.icon).where(~Flat.archived)))
-        data["icon"] = min(range(8), key=lambda i: (used.count(i), i))
-    f = Flat(**data)
+    f = Flat(**body.model_dump())
     s.add(f)
     await s.commit()
     return flat_out(f)

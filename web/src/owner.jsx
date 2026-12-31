@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { KINDS, billsOf, SHORT, addYear, api, copy, daysBetween, num, parts, phoneView, sendMeters, openTg, useApp, useLoad } from './lib.js';
 import { Act, Area, Ask, Check, CopyRow, Input, MeterFields, Meters, Money, Pick, Row, Sheet, Wait } from './ui.jsx';
-import { FlatPic, HOUSES, House } from './house.jsx';
+import { FlatPic, House } from './house.jsx';
 import { Calm, Icon, Logo, Skyline } from './icons.jsx';
 import building from './img/building.webp';
 import { Phones } from './login.jsx';
@@ -56,8 +56,8 @@ export function Home() {
   const short = (iso) => `${parts(iso)[2]} ${SHORT[t.lang][parts(iso)[1] - 1]}`;
   const badge = (x) => (x.overdue_days ? ['bad', t.overdue(t.days(x.overdue_days))] : x.debt ? ['pay', t.payOn(t.today)] : ['', x.next_due ? t.payOn(short(x.next_due)) : t.leased]);
   const cards = [
-    ...active.map((x) => ({ id: x.flat_id, title: x.flat, icon: x.icon, photo: x.photo, on: true, who: x.tenant_name, badge: badge(x) })),
-    ...data.free.map((f) => ({ id: f.id, title: f.title, icon: f.icon, photo: f.photo, on: false, badge: ['free', t.free] })),
+    ...active.map((x) => ({ id: x.flat_id, title: x.flat, photo: x.photo, on: true, who: x.tenant_name, badge: badge(x) })),
+    ...data.free.map((f) => ({ id: f.id, title: f.title, photo: f.photo, on: false, badge: ['free', t.free] })),
   ];
   const owes = data.debt.UZS || data.debt.USD;
   return (
@@ -79,7 +79,7 @@ export function Home() {
         <div className={few ? 'homes' : 'homes many'}>
           {cards.map((c) => (
             <button type="button" className="home" key={c.id} onClick={() => go('flat', { id: c.id })}>
-              <FlatPic id={c.id} photo={c.photo} n={c.icon} on={c.on} />
+              <FlatPic id={c.id} photo={c.photo} on={c.on} />
               <span className="info"><strong>{c.title}</strong>{c.who && <small>{c.who}</small>}<span className={`badge ${c.badge[0]}`}>{c.badge[1]}</span></span>
               <Icon k="next" />
             </button>
@@ -126,7 +126,7 @@ export function Flats() {
             const x = f.lease;
             return (
               <button type="button" className="card" key={f.id} onClick={() => go('flat', { id: f.id })}>
-                <FlatPic id={f.id} photo={f.photo} n={f.icon} on={!!x} />
+                <FlatPic id={f.id} photo={f.photo} on={!!x} />
                 <div><strong>{f.title}</strong>
                   {x ? (
                     <><span>{x.tenant_name}</span><small>{x.end ? `${t.until}: ${t.date(x.end)}` : t.openEnded}</small>
@@ -144,7 +144,7 @@ export function Flats() {
 
 export function FlatForm({ flat }) {
   const { t, back, swap, say } = useApp();
-  const [f, set] = useState(flat || { title: '', address: '', cadastre: '', note: '', accounts: {}, icon: null });
+  const [f, set] = useState(flat || { title: '', address: '', cadastre: '', note: '', accounts: {} });
   const [bad, setBad] = useState(false);
   const [ask, setAsk] = useState(false);
   const [file, setFile] = useState(null); // null: не трогали, false: убрать, иначе новый файл
@@ -152,8 +152,8 @@ export function FlatForm({ flat }) {
   const put = (k) => (v) => set({ ...f, [k]: v });
   const save = async () => {
     if (!f.title.trim()) { setBad(true); say(t.e_required, true); return; }
-    const { title, address, cadastre, note, accounts, icon } = f;
-    const r = await api(flat ? `/flats/${flat.id}` : '/flats', { method: flat ? 'PUT' : 'POST', body: { title, address, cadastre, note, accounts, icon } });
+    const { title, address, cadastre, note, accounts } = f;
+    const r = await api(flat ? `/flats/${flat.id}` : '/flats', { method: flat ? 'PUT' : 'POST', body: { title, address, cadastre, note, accounts } });
     try {
       if (file) { const form = new FormData(); form.append('photo', file); await api(`/flats/${r.id}/photo`, { method: 'POST', form }); }
       if (file === false && flat?.photo) await api(`/flats/${r.id}/photo`, { method: 'DELETE' });
@@ -166,12 +166,9 @@ export function FlatForm({ flat }) {
       <div className="pad">
         <Input label={t.flatTitle} hint={t.flatTitleHint} error={bad && !f.title.trim()} value={f.title} set={put('title')} maxLength={120} />
         <div className="field"><label>{t.flatPhoto}</label>
-          <div className="shot">{preview ? <img className="pic" src={preview} alt="" /> : <FlatPic id={flat?.id} photo={file === false ? null : flat?.photo} n={f.icon ?? 0} />}
+          <div className="shot">{preview ? <img className="pic" src={preview} alt="" /> : <FlatPic id={flat?.id} photo={file === false ? null : flat?.photo} />}
             <div><label className="soft pickfile"><input type="file" accept="image/*" onChange={(e) => e.target.files[0] && setFile(e.target.files[0])} />{file || (flat?.photo && file !== false) ? t.changePhoto : t.addPhoto}</label>
               {(file || (flat?.photo && file !== false)) && <button type="button" className="quiet red" onClick={() => setFile(false)}>{t.removePhoto}</button>}</div></div></div>
-        <div className="field"><label>{t.icon}</label>
-          <div className="houses" role="group" aria-label={t.icon}>{Array.from({ length: HOUSES }, (_, i) => <button type="button" key={i} aria-pressed={f.icon === i} aria-label={`${t.icon} ${i + 1}`} onClick={() => put('icon')(i)}><House n={i} /></button>)}</div>
-          {f.icon === null && <small>{t.iconHint}</small>}</div>
         <Input label={t.address} value={f.address} set={put('address')} maxLength={300} />
         <Input label={t.cadastre} value={f.cadastre} set={put('cadastre')} maxLength={60} />
         <section style={{ display: 'grid', gap: 14 }}><h2>{t.accounts}</h2>
@@ -198,7 +195,7 @@ export function FlatPage({ id }) {
   const stages = x ? [['in', t.metersIn], ['out', t.metersOut]].map(([s, name]) => [s, name, x.meters.filter((m) => m.stage === s)]) : [];
   return (
     <>
-      <header className="hero"><button type="button" className="quiet" style={{ color: '#dbe3ff', padding: 0 }} onClick={() => go('flats')}>‹ {t.flats}</button><div className="named"><FlatPic id={f.id} photo={f.photo} n={f.icon} on={!!x} /><div><h1>{f.title}</h1>{f.address && <p>{f.address}</p>}</div></div></header>
+      <header className="hero"><button type="button" className="quiet" style={{ color: '#dbe3ff', padding: 0 }} onClick={() => go('flats')}>‹ {t.flats}</button><div className="named"><FlatPic id={f.id} photo={f.photo} on={!!x} /><div><h1>{f.title}</h1>{f.address && <p>{f.address}</p>}</div></div></header>
       {x && (
         <div className="tenant">
           <div className="who"><div><strong>{x.tenant_name}</strong>{phoneView(x.tenant_phone)}<br />{x.connected ? t.connected : t.notConnected}</div>

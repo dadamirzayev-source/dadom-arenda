@@ -221,15 +221,6 @@ async def test_digest_sections_can_be_off(api, make, clock, sent):
     await api(OWNER, "PUT", "/settings", 422, json=cfg | {"digest_time": "25:00"})
 
 
-async def test_each_flat_gets_own_house(api):
-    async def add(**kw):
-        return await api(OWNER, "POST", "/flats", 201, json={"title": "К"} | kw)
-    assert [(await add())["icon"], (await add(icon=2))["icon"], (await add())["icon"], (await add())["icon"]] == [0, 2, 1, 3]
-    f = await add()
-    assert (await api(OWNER, "PUT", f"/flats/{f['id']}", json={"title": "К", "icon": 7}))["icon"] == 7
-    await api(OWNER, "POST", "/flats", 422, json={"title": "К", "icon": 8})
-
-
 async def test_flat_photo(api):
     f = await api(OWNER, "POST", "/flats", 201, json={"title": "7-35"})
     buf = io.BytesIO()
