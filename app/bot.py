@@ -9,7 +9,7 @@ from aiogram.types import (BufferedInputFile, CallbackQuery, ErrorEvent, Keyboar
 from aiogram.utils.chat_action import ChatActionSender
 from sqlalchemy import select
 
-from . import actions, ai, assistant, notify
+from . import actions, ai, assistant, devices, notify
 from .ai import AiError
 from .auth import Who
 from .config import config
@@ -35,7 +35,7 @@ async def person(s, m: Message | CallbackQuery) -> User:
 async def welcome(m: Message, user: User, s) -> None:
     lang = user.lang
     if user.tg_id in config.staff:
-        await m.answer(t(lang, "hello_owner"), reply_markup=kb([app_button(lang)], LANGS))
+        await m.answer(t(lang, "hello_owner"), reply_markup=kb([app_button(lang)], [B(text=t(lang, "app_btn"), callback_data="app")], LANGS))
         return
     has = await one_lease(s, Lease.tenant_id == user.id, Lease.status == "active")
     if has:
@@ -62,6 +62,30 @@ async def start(m: Message):
 @router.message(Command("id"))
 async def my_id(m: Message):
     await m.answer(f"Telegram ID: <code>{m.from_user.id}</code>")
+
+
+@router.message(Command("app"))
+async def app_file(m: Message):
+    if m.from_user.id in config.staff:
+        async with Session() as s:
+            await devices.send_app(s, await person(s, m))
+
+
+@router.callback_query(F.data.regexp(r"^(app|code|off:\d+)$"))
+async def app_press(c: CallbackQuery):
+    if c.from_user.id not in config.staff:
+        return await c.answer()
+    async with Session() as s:
+        user = await person(s, c)
+        if c.data.startswith("off:"):
+            await devices.turn_off(s, user, int(c.data[4:]))
+            await c.answer()
+            if isinstance(c.message, Message):
+                await c.message.edit_reply_markup(reply_markup=None)
+                await c.message.reply(t(user.lang, "app_offed"))
+        else:
+            await c.answer()
+            await (devices.send_app if c.data == "app" else devices.send_code)(s, user)
 
 
 @router.callback_query(F.data.startswith("lang:"))

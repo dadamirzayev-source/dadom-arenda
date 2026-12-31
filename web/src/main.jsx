@@ -5,7 +5,8 @@ import '@fontsource/golos-text/700.css';
 import './style.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Ctx, api, makeT, tg } from './lib.js';
+import { Ctx, api, inTg, keep, makeT, signedIn, tg } from './lib.js';
+import { Login } from './login.jsx';
 import * as Owner from './owner.jsx';
 import { Assistant } from './assistant.jsx';
 import * as Cash from './money.jsx';
@@ -31,17 +32,21 @@ function App() {
   const [stack, setStack] = useState(first);
   const [toast, setToast] = useState(null);
   const timer = useRef();
-  const phoneLang = tg?.initDataUnsafe?.user?.language_code === 'uz' ? 'uz' : 'ru';
+  const [inside, setInside] = useState(signedIn);
+  const [phoneLang, setLang] = useState((tg?.initDataUnsafe?.user?.language_code || navigator.language).startsWith('uz') ? 'uz' : 'ru');
   const t = useMemo(() => makeT(me?.lang || phoneLang, me?.today || '2000-01-01'), [me, phoneLang]);
 
-  const load = useCallback(() => { setError(null); api('/me').then(setMe, (e) => setError(e.message)); }, []);
-  useEffect(load, [load]);
+  const leave = useCallback(() => { keep(null); setMe(null); setStack([{ page: 'home' }]); setInside(false); }, []);
+  // Устройство отключили: показываем вход, а не ошибку на каждом экране
+  const failed = useCallback((e) => { if (e.message === 'auth' && !inTg) { leave(); return true; } return false; }, [leave]);
+  const load = useCallback(() => { setError(null); api('/me').then(setMe, (e) => failed(e) || setError(e.message)); }, [failed]);
+  useEffect(() => { if (inside) load(); }, [load, inside]);
   useEffect(() => {
     // Приложение могут не закрывать сутками: при возвращении обновляем дату и данные
-    const seen = () => document.visibilityState === 'visible' && api('/me').then(setMe, () => {});
+    const seen = () => document.visibilityState === 'visible' && signedIn() && api('/me').then(setMe, failed);
     document.addEventListener('visibilitychange', seen);
     return () => document.removeEventListener('visibilitychange', seen);
-  }, []);
+  }, [failed]);
   useEffect(() => { document.documentElement.lang = t.lang; }, [t.lang]);
 
   const say = useCallback((text, bad = false) => {
@@ -62,13 +67,24 @@ function App() {
     return () => b.offClick(press);
   }, [stack.length, back]);
 
-  const ctx = { t, me, setMe, say, go, back, swap };
+  useEffect(() => {
+    // Кнопка «Назад» телефона: закрывает окно, затем экран. false: приложение сворачивается
+    window.arendaBack = () => {
+      const sheet = [...document.querySelectorAll('dialog[open]')].pop();
+      if (sheet) { sheet.close(); return true; }
+      if (stack.length > 1) { back(); return true; }
+      if (stack[0].page !== 'home') { go('home'); return true; }
+      return false;
+    };
+  }, [stack, back, go]);
+
+  const ctx = { t, me, setMe, say, go, back, swap, leave };
   const at = stack[stack.length - 1];
   const Page = PAGES[at.page];
   return (
     <Ctx.Provider value={ctx}>
       <div className="app">
-        {!me ? <main><Wait error={error} reload={load} /></main> : !me.staff ? <main><Tenant /></main> : (
+        {!inside ? <main><Login setLang={setLang} done={() => setInside(true)} /></main> : !me ? <main><Wait error={error} reload={load} /></main> : !me.staff ? <main><Tenant /></main> : (
           <>
             <main key={stack.length + at.page + (at.id || '')}><Page {...at} /></main>
             {TABS.includes(at.page) && (

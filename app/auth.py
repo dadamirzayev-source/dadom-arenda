@@ -3,14 +3,17 @@ import hmac
 import json
 import time
 from dataclasses import dataclass
+from datetime import timedelta
 from urllib.parse import parse_qsl
 
 from fastapi import Depends, Header, HTTPException
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from . import service
 from .config import config
 from .db import get_session
-from .models import User
+from .models import Device, User
 from .service import get_user
 
 
@@ -28,13 +31,36 @@ def check_init_data(raw: str, token: str, ttl: int) -> dict:
     return json.loads(data["user"])
 
 
+IDLE = timedelta(days=180)  # телефон, который столько не открывали, входит заново
+
+
+def digest(secret: str) -> str:
+    """В базе и её копиях лежит отпечаток: войти с ним нельзя."""
+    return hmac.new(config.bot_token.encode(), secret.encode(), hashlib.sha256).hexdigest()
+
+
 @dataclass
 class Who:
     user: User
     staff: bool
+    device: int | None = None  # вход по коду, а не через Telegram
+
+
+async def by_device(s: AsyncSession, token: str) -> Who:
+    d = await s.scalar(select(Device).where(Device.token == digest(token)))
+    user = await s.get(User, d.user_id) if d else None
+    # Убрали человека из настроек сервера: его телефоны перестают входить сразу
+    if not user or user.tg_id not in config.staff or service.now() - d.seen_at > IDLE:
+        raise HTTPException(401, "auth")
+    if service.now() - d.seen_at > timedelta(hours=1):
+        d.seen_at = service.now()
+        await s.commit()
+    return Who(user, True, d.id)
 
 
 async def who(authorization: str = Header(""), s: AsyncSession = Depends(get_session)) -> Who:
+    if authorization.startswith("app "):
+        return await by_device(s, authorization.removeprefix("app "))
     try:
         tg = check_init_data(authorization.removeprefix("tma "), config.bot_token, config.init_data_ttl)
     except (ValueError, KeyError):

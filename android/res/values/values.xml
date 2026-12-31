@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app">Dadom Arenda</string>
+    <string name="offline">Нет связи с программой. Проверьте интернет.</string>
+    <string name="retry">Повторить</string>
+    <string name="camera">Сделать снимок</string>
+    <string name="gallery">Выбрать готовое фото</string>
+    <string name="unlock">Подтвердите, что это вы</string>
+    <string name="noapp">Не нашлось приложения, чтобы открыть это</string>
+    <color name="top">#12398f</color>
+    <color name="back">#edf3ff</color>
+    <style name="App" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">#1660d2</item>
+        <item name="android:colorAccent">#1660d2</item>
+        <item name="android:statusBarColor">@color/top</item>
+        <item name="android:windowBackground">@color/back</item>
+    </style>
+</resources>

@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { KINDS, SHORT, addYear, api, copy, daysBetween, num, parts, phoneView, sendMeters, tg, useApp, useLoad } from './lib.js';
+import { KINDS, SHORT, addYear, api, copy, daysBetween, num, parts, phoneView, sendMeters, openTg, useApp, useLoad } from './lib.js';
 import { Act, Area, Ask, Check, CopyRow, Input, MeterFields, Meters, Money, Pick, Row, Sheet, Wait } from './ui.jsx';
 import { FlatPic, HOUSES, House } from './house.jsx';
 import { Calm, Icon, Logo, Skyline } from './icons.jsx';
 import building from './img/building.webp';
+import { Phones } from './login.jsx';
 
 export const Sums = ({ v, empty }) => {
   const { t } = useApp();
@@ -343,7 +344,7 @@ export function Invite({ id, name, fresh }) {
     <>
       <Top title={fresh ? t.done : t.invite} />
       <div className="pad"><p>{t.sendLink(name)}</p><div className="link">{url}</div>
-        <button type="button" className="main" onClick={() => (tg?.openTelegramLink ? tg.openTelegramLink(share) : window.open(share))}>{t.send}</button>
+        <button type="button" className="main" onClick={() => openTg(share)}>{t.send}</button>
         <button type="button" className="soft" onClick={() => copy(url).then(() => say(t.copied))}>{t.copyLink}</button>
         {fresh && <button type="button" className="quiet" onClick={() => swap('flat', { id })}>{t.toFlat}</button>}
         {!fresh && <button type="button" className="quiet" onClick={() => back()}>{t.toFlat}</button>}</div>
@@ -408,7 +409,7 @@ export function Lang() {
 export function Settings() {
   const { t } = useApp();
   const { data, error, reload } = useLoad('/settings');
-  return <><header className="top"><h1>{t.settings}</h1></header><div className="pad"><section><h2>{t.language}</h2><Lang /></section>{data ? <SettingsForm data={data} /> : <Wait {...{ error, reload }} />}</div></>;
+  return <><header className="top"><h1>{t.settings}</h1></header><div className="pad"><section><h2>{t.language}</h2><Lang /></section>{data ? <><SettingsForm data={data} /><Phones /></> : <Wait {...{ error, reload }} />}</div></>;
 }
 
 function SettingsForm({ data }) {

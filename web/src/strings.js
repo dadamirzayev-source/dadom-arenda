@@ -1,4 +1,6 @@
 export const ru = {
+  login: 'Вход', login1: 'Откройте вашего бота в Telegram.', login2: 'Отправьте ему /app, он пришлёт код.', login3: 'Введите этот код здесь.', code: 'Код из бота', enter: 'Войти', browser: 'Браузер', e_code: 'Код не подошёл. Попросите у бота новый.', e_many: 'Слишком много попыток. Подождите 10 минут.', e_out: 'Нужно войти заново: возьмите код у бота.',
+  phoneApp: 'Приложение на телефон', phoneAppText: 'Тот же экран, но с отдельным значком, без Telegram. Для телефонов Android.', phoneGet: 'Прислать в чат с ботом', phoneGetWeb: 'Прислать в Telegram', phoneSent: 'Отправлено, посмотрите чат с ботом', lock: 'Спрашивать отпечаток или PIN при входе', thisPhone: 'это устройство', seen: (d) => `открывали ${d}`, turnOff: 'Отключить', leave: 'Выйти',
   brand: 'Управление арендой квартир', leased: 'Сдана', flatPhoto: 'Фото квартиры', addPhoto: 'Выбрать фото', changePhoto: 'Заменить фото', removePhoto: 'Убрать фото', payOn: (d) => `платит ${d}`, home: 'Главная', flats: 'Квартиры', cash: 'Деньги', settings: 'Настройки',
   monthly: 'Аренда в месяц', rented: (a, b) => `Сдано ${a} из ${b}`, free: 'Свободна', owe: 'Вам должны за аренду', deposits: 'Залоги у вас',
   noDebts: 'Долгов нет', next: 'Ближайшие дела', nothing: 'Срочных дел нет', firstFlat: 'Добавьте первую квартиру',
@@ -38,6 +40,8 @@ export const ru = {
 };
 
 export const uz = {
+  login: 'Kirish', login1: 'Telegramda botingizni oching.', login2: 'Unga /app yuboring, u kod jo‘natadi.', login3: 'Shu kodni bu yerga kiriting.', code: 'Botdan kelgan kod', enter: 'Kirish', browser: 'Brauzer', e_code: 'Kod mos kelmadi. Botdan yangisini oling.', e_many: 'Urinishlar juda ko‘p. 10 daqiqa kuting.', e_out: 'Qayta kirish kerak: botdan kod oling.',
+  phoneApp: 'Telefon uchun ilova', phoneAppText: 'Xuddi shu ekran, lekin alohida belgisi bor, Telegramsiz ochiladi. Android telefonlar uchun.', phoneGet: 'Bot chatiga yuborish', phoneGetWeb: 'Telegramga yuborish', phoneSent: 'Yuborildi, bot chatiga qarang', lock: 'Kirishda barmoq izi yoki PIN so‘ralsin', thisPhone: 'shu qurilma', seen: (d) => `ochilgan: ${d}`, turnOff: 'Uzish', leave: 'Chiqish',
   brand: 'Kvartira ijarasini boshqarish', leased: 'Ijarada', flatPhoto: 'Kvartira rasmi', addPhoto: 'Rasm tanlash', changePhoto: 'Rasmni almashtirish', removePhoto: 'Rasmni olib tashlash', payOn: (d) => `to‘lov ${d}`, home: 'Asosiy', flats: 'Kvartiralar', cash: 'Pul', settings: 'Sozlamalar',
   monthly: 'Oylik ijara', rented: (a, b) => `${b} tadan ${a} tasi ijarada`, free: 'Bo‘sh', owe: 'Ijara bo‘yicha sizga qarz', deposits: 'Sizdagi garovlar',
   noDebts: 'Qarz yo‘q', next: 'Yaqin ishlar', nothing: 'Shoshilinch ish yo‘q', firstFlat: 'Birinchi kvartirani qo‘shing',

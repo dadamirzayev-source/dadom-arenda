@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="offline">Dastur bilan aloqa yo‘q. Internetni tekshiring.</string>
+    <string name="retry">Qayta urinish</string>
+    <string name="camera">Rasmga olish</string>
+    <string name="gallery">Tayyor rasmni tanlash</string>
+    <string name="unlock">Bu siz ekaningizni tasdiqlang</string>
+    <string name="noapp">Buni ochadigan ilova topilmadi</string>
+</resources>

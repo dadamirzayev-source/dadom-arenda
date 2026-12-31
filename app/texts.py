@@ -64,6 +64,9 @@ T = {
         "dr_reminder": "Напоминание: {text}\n{when}", "dr_in": "Приход: {sum}\n{what}", "dr_out": "Расход: {sum}\n{what}", "dr_lent": "Дали в долг: {name}, {sum}", "dr_borrowed": "Взяли в долг: {name}, {sum}", "dr_due": "вернуть до {date}", "dr_back_lent": "{name} вернул вам {sum}", "dr_back_borrowed": "Вы вернули: {name}, {sum}", "dr_rent": "Получена аренда: {sum}\n{name}, {flat}",
         "rep_week": "каждую неделю", "rep_month": "каждый месяц", "rep_year": "каждый год",
         "cat_salary": "Зарплата, пенсия", "cat_sale": "Продажа", "cat_repair": "Ремонт", "cat_utility": "Коммуналка", "cat_tax": "Налоги", "cat_furniture": "Мебель, техника", "cat_family": "Семья и дом", "cat_transport": "Транспорт", "cat_other": "Другое",
+        "app_btn": "Приложение на телефон", "app_file": "Приложение для телефона Android. Нажмите на файл и установите его.", "app_copy": "Скопировать код", "app_new": "Новый код",
+        "app_code": "Откройте приложение и введите код:\n\n<b>{code}</b>\n\nОн подходит один раз и действует 10 минут. Никому его не передавайте.\nНа компьютере код вводят на странице {url}",
+        "app_in": "Выполнен вход в приложение: <b>{name}</b>.\nЕсли это не вы, нажмите кнопку.", "app_off": "Отключить это устройство", "app_offed": "Устройство отключено.",
         "usd": "$", "uzs": "сум",
     },
     "uz": {
@@ -122,6 +125,9 @@ T = {
         "dr_reminder": "Eslatma: {text}\n{when}", "dr_in": "Kirim: {sum}\n{what}", "dr_out": "Chiqim: {sum}\n{what}", "dr_lent": "Qarz berdingiz: {name}, {sum}", "dr_borrowed": "Qarz oldingiz: {name}, {sum}", "dr_due": "qaytarish muddati {date}", "dr_back_lent": "{name} sizga {sum} qaytardi", "dr_back_borrowed": "Siz qaytardingiz: {name}, {sum}", "dr_rent": "Ijara olindi: {sum}\n{name}, {flat}",
         "rep_week": "har hafta", "rep_month": "har oy", "rep_year": "har yili",
         "cat_salary": "Oylik, pensiya", "cat_sale": "Sotuv", "cat_repair": "Ta’mirlash", "cat_utility": "Kommunal", "cat_tax": "Soliqlar", "cat_furniture": "Mebel, texnika", "cat_family": "Oila va uy", "cat_transport": "Transport", "cat_other": "Boshqa",
+        "app_btn": "Telefon uchun ilova", "app_file": "Android telefon uchun ilova. Faylni bosing va o‘rnating.", "app_copy": "Koddan nusxa olish", "app_new": "Yangi kod",
+        "app_code": "Ilovani oching va kodni kiriting:\n\n<b>{code}</b>\n\nKod bir marta ishlaydi va 10 daqiqa amal qiladi. Uni hech kimga bermang.\nKompyuterda kod shu sahifada kiritiladi: {url}",
+        "app_in": "Ilovaga kirildi: <b>{name}</b>.\nBu siz bo‘lmasangiz, tugmani bosing.", "app_off": "Bu qurilmani uzish", "app_offed": "Qurilma uzildi.",
         "usd": "$", "uzs": "so‘m",
     },
 }

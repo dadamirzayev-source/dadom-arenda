@@ -2,6 +2,19 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { ru, uz } from './strings.js';
 
 export const tg = window.Telegram?.WebApp;
+export const inTg = Boolean(tg?.initData);
+// Мост с приложением Android. В Telegram и браузере его нет
+export const phone = window.Arenda;
+
+// В приложении и браузере вход по коду из бота, в Telegram он не нужен
+const KEY = 'arenda_token';
+let token = null;
+try { token = localStorage.getItem(KEY); } catch { /* хранилище закрыто: вход до закрытия страницы */ }
+export const signedIn = () => inTg || Boolean(token);
+export function keep(value) {
+  token = value;
+  try { if (value) localStorage.setItem(KEY, value); else localStorage.removeItem(KEY); } catch { /* см. выше */ }
+}
 export const KINDS = ['electricity', 'gas', 'water', 'hot_water', 'waste', 'other'];
 export const METERS = ['electricity', 'gas', 'water', 'hot_water'];
 
@@ -12,7 +25,7 @@ export async function api(path, { method = 'GET', body, form, blob } = {}) {
   try {
     r = await fetch('/api' + path, {
       method,
-      headers: { Authorization: 'tma ' + (tg?.initData || ''), ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      headers: { Authorization: inTg ? 'tma ' + tg.initData : 'app ' + (token || ''), ...(body ? { 'Content-Type': 'application/json' } : {}) },
       body: form || (body ? JSON.stringify(body) : undefined),
     });
   } catch {
@@ -24,6 +37,8 @@ export async function api(path, { method = 'GET', body, form, blob } = {}) {
   }
   return blob ? r.blob() : r.json();
 }
+
+export const openTg = (url) => (inTg && tg.openTelegramLink ? tg.openTelegramLink(url) : window.open(url));
 
 export const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);

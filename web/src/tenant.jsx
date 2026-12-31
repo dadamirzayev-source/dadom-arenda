@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KINDS, api, phoneView, tg, useApp, useLoad } from './lib.js';
+import { KINDS, api, phoneView, openTg, useApp, useLoad } from './lib.js';
 import { Lang } from './owner.jsx';
 import { Act, Area, CopyRow, Meters, Money, Pick, Row, Sheet, Wait } from './ui.jsx';
 
@@ -9,7 +9,7 @@ export function Tenant() {
   if (!data) return <Wait {...{ error, reload }} />;
   if (!data.leases.length) {
     const url = `https://t.me/${me.bot}?start=1`;
-    return <div className="pad"><Lang /><div className="empty"><h1>{t.noFlat}</h1><p>{t.noFlatText}</p><button type="button" className="main" onClick={() => (tg?.openTelegramLink ? tg.openTelegramLink(url) : window.open(url))}>{t.toBot}</button></div></div>;
+    return <div className="pad"><Lang /><div className="empty"><h1>{t.noFlat}</h1><p>{t.noFlatText}</p><button type="button" className="main" onClick={() => openTg(url)}>{t.toBot}</button></div></div>;
   }
   return data.leases.map((x, i) => <Rent key={x.id} x={x} first={i === 0} phone={data.owner_phone} reload={reload} />);
 }

@@ -17,6 +17,7 @@ from .money import money_api
 from .assistant import ai_api
 from .bot import dispatcher
 from .config import config
+from .devices import device_api
 from .db import Session
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -52,6 +53,7 @@ app = FastAPI(title="Dadom Arenda", lifespan=lifespan, docs_url=None, redoc_url=
 app.include_router(api)
 app.include_router(money_api)
 app.include_router(ai_api)
+app.include_router(device_api)
 
 
 @app.exception_handler(Exception)
@@ -74,3 +76,11 @@ if WEB.exists():
     @app.get("/")
     async def index():
         return FileResponse(WEB / "index.html", headers={"Cache-Control": "no-cache"})
+
+    @app.get("/manifest.webmanifest")
+    async def manifest():
+        return FileResponse(WEB / "manifest.webmanifest", media_type="application/manifest+json")
+
+    @app.get("/icon.png")
+    async def icon():
+        return FileResponse(WEB / "icon.png")
