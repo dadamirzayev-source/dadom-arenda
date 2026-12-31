@@ -77,7 +77,7 @@ export const Row = ({ k, v }) => <div className="row"><span>{k}</span><b>{v}</b>
 export function CopyRow({ k, v }) {
   const { say, t } = useApp();
   return (
-    <div className="row"><span>{k}</span><b>{v}</b>
+    <div className="row"><span>{k === t.sdh ? <b className="sdh">{k}</b> : k}</span><b>{v}</b>
       <button type="button" className="icon" aria-label={`${t.copy}: ${k}`} onClick={() => copy(v).then(() => say(t.copied))}>
         <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2" /><path d="M13 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2" /></svg>
       </button>

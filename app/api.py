@@ -26,7 +26,7 @@ Me = Annotated[Who, Depends(who)]
 Boss = Annotated[Who, Depends(staff)]
 Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)]
 Amount = Annotated[int, Field(gt=0, le=10**12)]
-KINDS = ("electricity", "gas", "water", "hot_water", "waste", "other")
+KINDS = ("electricity", "gas", "water", "hot_water", "sdh", "waste", "other")
 Time = Annotated[str, StringConstraints(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
 
 

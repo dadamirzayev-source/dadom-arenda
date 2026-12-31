@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KINDS, api, phoneView, openTg, useApp, useLoad } from './lib.js';
+import { billsOf, api, phoneView, openTg, useApp, useLoad } from './lib.js';
 import { Lang } from './owner.jsx';
 import { Act, Area, CopyRow, Meters, Money, Pick, Row, Sheet, Wait } from './ui.jsx';
 
@@ -17,7 +17,7 @@ export function Tenant() {
 function Rent({ x, first, phone, reload }) {
   const { t, me, setMe, say } = useApp();
   const [sheet, setSheet] = useState(null);
-  const bills = KINDS.filter((k) => x.accounts[k]);
+  const bills = billsOf(x.accounts);
   const date = x.debt ? x.overdue_since : x.next_due;
   return (
     <>

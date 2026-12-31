@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { KINDS, SHORT, addYear, api, copy, daysBetween, num, parts, phoneView, sendMeters, openTg, useApp, useLoad } from './lib.js';
+import { KINDS, billsOf, SHORT, addYear, api, copy, daysBetween, num, parts, phoneView, sendMeters, openTg, useApp, useLoad } from './lib.js';
 import { Act, Area, Ask, Check, CopyRow, Input, MeterFields, Meters, Money, Pick, Row, Sheet, Wait } from './ui.jsx';
 import { FlatPic, HOUSES, House } from './house.jsx';
 import { Calm, Icon, Logo, Skyline } from './icons.jsx';
@@ -175,7 +175,7 @@ export function FlatForm({ flat }) {
         <Input label={t.address} value={f.address} set={put('address')} maxLength={300} />
         <Input label={t.cadastre} value={f.cadastre} set={put('cadastre')} maxLength={60} />
         <section style={{ display: 'grid', gap: 14 }}><h2>{t.accounts}</h2>
-          {KINDS.map((k) => <Input key={k} label={t[k]} value={f.accounts[k]} maxLength={60} set={(v) => set({ ...f, accounts: { ...f.accounts, [k]: v } })} />)}
+          {(flat?.accounts.hot_water ? [...KINDS, 'hot_water'] : KINDS).map((k) => <Input key={k} label={k === 'sdh' ? <b className="sdh">{t.sdh}</b> : t[k]} value={f.accounts[k]} maxLength={60} set={(v) => set({ ...f, accounts: { ...f.accounts, [k]: v } })} />)}
         </section>
         <Area label={t.note} hint={t.noteOwner} value={f.note} set={put('note')} />
         {flat && !flat.lease && <button type="button" className="quiet red" onClick={() => setAsk(true)}>{t.hideFlat}</button>}
@@ -194,7 +194,7 @@ export function FlatPage({ id }) {
   if (!f) return <><header className="top"><Back /></header><Wait {...{ error, reload }} /></>;
   const x = f.lease;
   const done = () => { setSheet(null); reload(); };
-  const accounts = KINDS.filter((k) => f.accounts[k]);
+  const accounts = billsOf(f.accounts);
   const stages = x ? [['in', t.metersIn], ['out', t.metersOut]].map(([s, name]) => [s, name, x.meters.filter((m) => m.stage === s)]) : [];
   return (
     <>

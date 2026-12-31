@@ -156,3 +156,4 @@ select { width: 100%; min-height: 52px; padding: 0 14px; border: 1px solid #8a96
 /* Вход по коду */
 .login .brand { padding-bottom: 170px; } .login h1 { font-size: 28px; } .login .panel { display: grid; gap: 16px; padding: 20px 18px; } .login ol { margin: 0; padding-left: 24px; display: grid; gap: 8px; }
 .login input { font-size: 28px !important; font-weight: 700 !important; letter-spacing: .08em; text-align: center; min-height: 64px !important; }
+.sdh { font-weight: 700; color: var(--ink); }

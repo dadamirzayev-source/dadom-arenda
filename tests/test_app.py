@@ -244,3 +244,8 @@ async def test_flat_photo(api):
     assert (await api(OWNER, "PUT", f"/flats/{f['id']}", json={"title": "7-36"}))["photo"] == second
     assert (await api(OWNER, "DELETE", url))["photo"] is None
     await api(OWNER, "GET", url, 404)
+
+
+async def test_sdh_account(api):
+    f = await api(OWNER, "POST", "/flats", 201, json={"title": "А", "accounts": {"sdh": "777", "hot_water": "5"}})
+    assert f["accounts"] == {"sdh": "777", "hot_water": "5"}

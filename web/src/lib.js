@@ -19,8 +19,10 @@ export function keep(value) {
   token = value;
   try { if (value) localStorage.setItem(KEY, value); else localStorage.removeItem(KEY); } catch { /* см. выше */ }
 }
-export const KINDS = ['electricity', 'gas', 'water', 'hot_water', 'waste', 'other'];
-export const METERS = ['electricity', 'gas', 'water', 'hot_water'];
+export const KINDS = ['electricity', 'gas', 'water', 'sdh', 'waste', 'other'];
+// Горячую воду больше не спрашиваем, но записанный раньше номер остаётся виден
+export const billsOf = (accounts) => [...KINDS, 'hot_water'].filter((k) => accounts[k]);
+export const METERS = ['electricity', 'gas', 'water'];
 
 export class ApiError extends Error {}
 
