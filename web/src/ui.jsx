@@ -15,8 +15,8 @@ export function Field({ label, hint, error, children }) {
 export const Input = ({ label, hint, error, value, set, ...rest }) => (
   <Field {...{ label, hint, error }}>{(id) => <input id={id} value={value ?? ''} onChange={(e) => set(e.target.value)} {...rest} />}</Field>
 );
-export const Area = ({ label, hint, error, value, set }) => (
-  <Field {...{ label, hint, error }}>{(id) => <textarea id={id} rows="3" value={value} onChange={(e) => set(e.target.value)} />}</Field>
+export const Area = ({ label, hint, error, value, set, ...rest }) => (
+  <Field {...{ label, hint, error }}>{(id) => <textarea id={id} rows="3" value={value} onChange={(e) => set(e.target.value)} {...rest} />}</Field>
 );
 export function Money({ value, set, ...rest }) {
   const { t } = useApp();

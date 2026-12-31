@@ -5,7 +5,7 @@ import av
 
 
 class AiError(Exception):
-    """Код: ai_off, ai_key, ai_money, ai_busy, ai_limit, ai_silent."""
+    """Код: ai_off, ai_key, ai_money, ai_busy, ai_limit, ai_silent, ai_read."""
 
 
 def parts(reply: dict, kind: str) -> list[dict]:

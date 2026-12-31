@@ -1,6 +1,7 @@
 """Gemini: распознать речь, ответить, озвучить. store=false: Google не хранит переписку для чтения через API."""
 import asyncio
 import base64
+import json
 
 import aiohttp
 
@@ -51,6 +52,19 @@ async def hear(audio: bytes, mime: str, names: list[str]) -> str:
     if not text or text.upper().startswith("ПУСТО"):
         raise AiError("ai_silent")
     return text[:2000]
+
+
+async def read(rules: str, text: str, images: list[bytes], schema: dict) -> dict:
+    content = [{"type": "text", "text": text or "Записи на фото."}]
+    content += [{"type": "image", "data": base64.b64encode(i).decode(), "mime_type": "image/jpeg"} for i in images]
+    reply = await call({"model": config.ai_model or MODEL, "input": [{"type": "user_input", "content": content}],
+                        "system_instruction": rules + "\nВерни только JSON по этой схеме, без пояснений: " + json.dumps(schema),
+                        "generation_config": {"thinking_level": "low", "max_output_tokens": 20000}})
+    found = text_of(reply)
+    try:
+        return json.loads(found[found.index("{"):found.rindex("}") + 1])
+    except ValueError as e:
+        raise AiError("ai_read") from e
 
 
 async def speak(text: str) -> bytes:

@@ -49,7 +49,7 @@ export function Home() {
   const active = data.leases.filter((x) => x.status === 'active');
   const total = active.length + data.free.length;
   if (!total && !data.leases.length) {
-    return <div className="empty"><House /><h1>{t.firstFlat}</h1><p>{t.firstFlatText}</p><button type="button" className="main" onClick={() => go('flat-form')}>{t.addFlat}</button></div>;
+    return <div className="empty"><House /><h1>{t.firstFlat}</h1><p>{t.firstFlatText}</p><button type="button" className="main" onClick={() => go('flat-form')}>{t.addFlat}</button>{me.ai && <button type="button" className="soft" onClick={() => go('notebook')}>{t.bookBtn}</button>}</div>;
   }
   const list = todo(data, t, me.today);
   const few = total <= 2;
@@ -114,13 +114,14 @@ export function Home() {
 }
 
 export function Flats() {
-  const { t, go } = useApp();
+  const { t, me, go } = useApp();
   const { data, error, reload } = useLoad('/flats');
   return (
     <>
       <header className="top"><h1>{t.flats}</h1><button type="button" className="soft" onClick={() => go('flat-form')}>{t.add}</button></header>
       {!data ? <Wait {...{ error, reload }} /> : (
         <div className="cards">
+          {me.ai && <button type="button" className="soft" style={{ gap: 10 }} onClick={() => go('notebook')}><Icon k="list" s={24} />{t.bookBtn}</button>}
           {!data.length && <div className="empty"><p>{t.firstFlat}</p></div>}
           {data.map((f) => {
             const x = f.lease;

@@ -185,3 +185,8 @@ select { width: 100%; min-height: 52px; padding: 0 14px; border: 1px solid #8a96
 .field label, .row > span, .sdh, .check { color: #000; font-weight: 700 !important; } .field label { font-size: 17px; }
 .row > span small, .field small, .pad small { color: #27325a; font-weight: 600; }
 input:not([type=checkbox]):not([type=file]), textarea, select { border: 2px solid #56628a; color: #000; font-weight: 600; }
+
+/* Из блокнота */
+.found { display: grid; gap: 14px; } .bad small { color: var(--rust); } .shots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .shots:empty { display: none; }
+.shots button { position: relative; padding: 0; background: none; } .shots img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 14px; display: block; } .shots i { position: absolute; right: 6px; top: 6px; width: 32px; height: 32px; border-radius: 50%; background: #000c; color: #fff; font-style: normal; font-size: 24px; line-height: 30px; }
+.busy { display: flex; align-items: center; gap: 10px; } .busy em { display: none; font-style: normal; } [aria-busy=true] .busy em { display: inline; } [aria-busy=true] .busy span { display: none; }

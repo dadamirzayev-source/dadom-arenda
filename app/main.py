@@ -18,6 +18,7 @@ from .assistant import ai_api
 from .bot import dispatcher
 from .config import config
 from .devices import device_api
+from .notebook import book_api
 from .db import Session
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -54,6 +55,7 @@ app.include_router(api)
 app.include_router(money_api)
 app.include_router(ai_api)
 app.include_router(device_api)
+app.include_router(book_api)
 
 
 @app.exception_handler(Exception)

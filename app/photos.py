@@ -21,6 +21,23 @@ def _save(raw: bytes, side: int) -> str:
     return name
 
 
+async def shrink(raw: bytes, side: int) -> bytes:
+    """Уменьшенный снимок в памяти, на диск не попадает."""
+    def work():
+        with Image.open(io.BytesIO(raw)) as im:
+            im = ImageOps.exif_transpose(im).convert("RGB")
+            im.thumbnail((side, side))
+            out = io.BytesIO()
+            im.save(out, "JPEG", quality=88)
+            return out.getvalue()
+    if len(raw) > MAX_BYTES:
+        raise ValueError("big")
+    try:
+        return await asyncio.to_thread(work)
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as e:
+        raise ValueError("image") from e
+
+
 async def save(raw: bytes, side: int = 1800) -> str:
     if len(raw) > MAX_BYTES:
         raise ValueError("big")

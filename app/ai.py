@@ -19,9 +19,14 @@ async def hear(audio: bytes, mime: str, names: list[str]) -> str:
     return await service().hear(audio, mime, names)
 
 
+async def read(rules: str, text: str, images: list[bytes], schema: dict) -> dict:
+    """Записи и фото (JPEG) в готовые поля по схеме."""
+    return await service().read(rules, text, images, schema)
+
+
 async def speak(text: str) -> bytes:
     """Текст в речь, WAV."""
     return await service().speak(text)
 
 
-__all__ = ["AiError", "answer", "hear", "speak", "text_of", "to_voice"]
+__all__ = ["AiError", "answer", "hear", "read", "speak", "text_of", "to_voice"]

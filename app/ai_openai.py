@@ -2,6 +2,7 @@
 import asyncio
 import base64
 import json
+import logging
 from asyncio import sleep
 
 import aiohttp
@@ -9,6 +10,7 @@ import aiohttp
 from .ai_common import AiError, wav
 from .config import config
 
+log = logging.getLogger("arenda")
 HOST = "https://api.openai.com/v1"
 WS = "wss://api.openai.com/v1"
 MODEL = "gpt-6-luna"
@@ -117,6 +119,20 @@ async def hear(audio: bytes, mime: str, names: list[str]) -> str:
     if len(text) < 2:
         raise AiError("ai_silent")
     return text[:2000]
+
+
+async def read(rules: str, text: str, images: list[bytes], schema: dict) -> dict:
+    content = [{"type": "input_text", "text": text or "Записи на фото."}]
+    content += [{"type": "input_image", "detail": "high", "image_url": "data:image/jpeg;base64," + base64.b64encode(i).decode()} for i in images]
+    body = {"model": config.ai_model or MODEL, "instructions": rules, "input": [{"role": "user", "content": content}], "store": False,
+            "text": {"format": {"type": "json_schema", "name": "flats", "strict": True, "schema": schema}},
+            "reasoning": {"effort": "medium"}, "max_output_tokens": 20000}
+    try:
+        reply = await post("/responses", lambda: {"json": body})
+        return json.loads("".join(s["content"][0]["text"] for s in to_steps(reply.get("output", [])) if s["type"] == "model_output"))
+    except (Rejected, ValueError) as e:  # не принял фото, отказался или не уместил ответ
+        log.warning("OpenAI не разобрал записи: %s", str(e)[:300])
+        raise AiError("ai_read") from e
 
 
 async def speak(text: str) -> bytes:
