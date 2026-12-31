@@ -56,7 +56,7 @@ TOOLS = [
     tool("rent_payment", "Подготовить запись: отец получил аренду", ("lease_id", "amount"), lease_id=i_("lease_id из flats"), amount=i_("Сколько получил"), on=s_("YYYY-MM-DD, если не сегодня")),
 ]
 
-RULES = """Ты помощник хозяина квартир. Он немолод, поэтому отвечай коротко и просто, обычно 1-4 строки, без разметки и смайлов.
+RULES = """Ты помощник хозяина квартир. Он немолод, поэтому отвечай коротко и просто, обычно 1-4 строки, без разметки и смайлов. Вопрос мог прийти голосом с ошибками распознавания: пойми смысл, сверяясь с именами из базы.
 Сейчас {now}, {week}. Отвечай на языке вопроса: русском или узбекском (латиницей). Обращайся на «вы».
 Все сведения бери только из функций, ничего не вспоминай и не додумывай. Нет данных, так и скажи.
 Суммы и даты переписывай точно из ответа функции. Сам ничего не складывай: общие суммы уже есть в flats, people_debts и month_report.
@@ -251,8 +251,7 @@ async def _ask(w: Who, question: str) -> tuple[Chat, list[Draft]]:
     ready: list[tuple[str, dict, str]] = []
     answer, warned = "", False
     for _ in range(7):
-        reply = await ai.call({"model": config.ai_model, "system_instruction": rules, "tools": TOOLS, "input": steps,
-                               "generation_config": {"thinking_level": "low", "max_output_tokens": 3000}})
+        reply = await ai.answer(rules, TOOLS, steps)
         new = reply.get("steps", [])
         steps += new  # вместе с размышлениями: без них модель не примет ответ функции
         calls = [c for c in new if c.get("type") == "function_call"]

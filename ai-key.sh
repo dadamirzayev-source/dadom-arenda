@@ -3,7 +3,7 @@
 set -uo pipefail
 cd "$(dirname "$0")" || exit 1
 [ -f .env ] || { echo "Сначала установите программу: bash install.sh"; exit 1; }
-echo "Вставьте ключ Gemini API и отправьте (на экране он не появится):"
+echo "Вставьте ключ OpenAI (sk-...) или Gemini и отправьте (на экране он не появится):"
 KEY=
 for _ in $(seq 8); do
   read -rs LINE || break
@@ -12,16 +12,25 @@ for _ in $(seq 8); do
   echo "Ключа не вижу. Вставьте ещё раз:"
 done
 [ -n "$KEY" ] || { echo "ОСТАНОВКА: ключ не получен."; exit 1; }
-MODEL=$(sed -n 's/^AI_MODEL=//p' .env); MODEL=${MODEL:-gemini-3.8-flash}
+OLD=$(sed -n 's/^AI_KEY=//p' .env)
+MODEL=$(sed -n 's/^AI_MODEL=//p' .env)
+# Модель одного сервиса не подходит другому: при смене сервиса берём обычную
+[ "${OLD:0:3}" = "${KEY:0:3}" ] || MODEL=
 echo "Проверяю ключ..."
 # Ключ передаётся через ввод, поэтому его не видно в списке процессов
-ANSWER=$(printf 'header = "x-goog-api-key: %s"\n' "$KEY" | curl -sS -m 40 -K - -H 'Content-Type: application/json' \
-  -d "{\"model\":\"$MODEL\",\"input\":\"Ответь одним словом: да\",\"store\":false}" \
-  https://generativelanguage.googleapis.com/v1beta/interactions 2>&1)
-if [[ $ANSWER != *'"steps"'* ]]; then
-  echo "$ANSWER" | head -c 600; echo
-  echo "ОСТАНОВКА: Google не принял запрос. Ключ не сохранён, программа работает как раньше."
+if [[ $KEY == sk-* ]]; then
+  NAME=OpenAI; SIGN='"output"'
+  ANSWER=$(printf 'header = "Authorization: Bearer %s"\n' "$KEY" | curl -sS -m 60 -K - -H 'Content-Type: application/json' \
+    -d "{\"model\":\"${MODEL:-gpt-6-luna}\",\"input\":\"Ответь одним словом: да\",\"store\":false}" https://api.openai.com/v1/responses 2>&1)
+else
+  NAME=Google; SIGN='"steps"'
+  ANSWER=$(printf 'header = "x-goog-api-key: %s"\n' "$KEY" | curl -sS -m 60 -K - -H 'Content-Type: application/json' \
+    -d "{\"model\":\"${MODEL:-gemini-3.8-flash}\",\"input\":\"Ответь одним словом: да\",\"store\":false}" https://generativelanguage.googleapis.com/v1beta/interactions 2>&1)
+fi
+if [[ $ANSWER != *"$SIGN"* ]]; then
+  echo "$ANSWER" | sed -E 's/sk-[A-Za-z0-9_*-]+/(ключ скрыт)/g' | head -c 600; echo
+  echo "ОСТАНОВКА: $NAME не принял запрос. Ключ не сохранён, программа работает как раньше."
   exit 1
 fi
-(umask 077; grep -v '^AI_KEY=' .env > .env.new; echo "AI_KEY=$KEY" >> .env.new; mv .env.new .env)
-docker compose up -d && echo && echo "ГОТОВО: помощник подключён. Отправьте боту голосовое."
+(umask 077; grep -vE '^AI_(KEY|MODEL)=' .env > .env.new; echo "AI_KEY=$KEY" >> .env.new; [ -z "$MODEL" ] || echo "AI_MODEL=$MODEL" >> .env.new; mv .env.new .env)
+docker compose up -d && echo && echo "ГОТОВО: помощник подключён через $NAME. Отправьте боту голосовое."

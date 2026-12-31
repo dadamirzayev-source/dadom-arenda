@@ -204,8 +204,12 @@ async def talk(m: Message, bot: Bot):
             await assist(m, user, question[:1500])
     except AiError as e:
         await m.answer(t(lang, str(e)))
-        if str(e) == "ai_key":
-            await notify.alert("Ключ помощника не подходит")
+        if str(e) in ("ai_key", "ai_money"):
+            await notify.alert("Помощник: " + ("ключ не подходит" if str(e) == "ai_key" else "закончились деньги на счёте"))
+    except RuntimeError as e:  # сервис отверг запрос: отцу вежливый ответ, программисту подробности
+        notify.log.exception("Помощник")
+        await m.answer(t(lang, "ai_busy"))
+        await notify.alert(f"Помощник: {e}")
 
 
 @router.callback_query(F.data.regexp(r"^d_(yes|no):\d+$"))

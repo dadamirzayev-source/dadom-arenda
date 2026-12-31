@@ -24,10 +24,17 @@ def model(monkeypatch):
     m = Model()
     m.plan, m.seen = [], []
 
-    async def call(body):
-        m.seen.append(json.loads(json.dumps(body)))
+    async def answer(rules, tools, steps):
+        m.seen.append(json.loads(json.dumps({"system_instruction": rules, "tools": tools, "input": steps})))
         return m.plan.pop(0)
-    monkeypatch.setattr(ai, "call", call)
+
+    async def hear(audio, mime, names):
+        m.seen.append({"mime": mime, "names": names})
+        if not (text := m.plan.pop(0)):
+            raise AiError("ai_silent")
+        return text
+    monkeypatch.setattr(ai, "answer", answer)
+    monkeypatch.setattr(ai, "hear", hear)
     monkeypatch.setattr(config, "ai_key", "k")
     return m
 
@@ -151,12 +158,11 @@ async def test_daily_limit(api, model, monkeypatch):
 
 async def test_voice_in_app(api, make, model):
     await make()
-    model.plan = [say("«Кто должен?»")]
+    model.plan = ["Кто должен?"]
     r = await api(OWNER, "POST", "/assistant/voice", files={"audio": ("v", b"123", "audio/webm;codecs=opus")})
     assert r["text"] == "Кто должен?"
-    sound = model.seen[0]["input"][0]["content"]
-    assert sound[1]["mime_type"] == "audio/webm" and "Азиз" in sound[0]["text"]
-    model.plan = [say("ПУСТО")]
+    assert model.seen[0]["mime"] == "audio/webm" and "Азиз" in model.seen[0]["names"]
+    model.plan = [""]
     await api(OWNER, "POST", "/assistant/voice", 503, files={"audio": ("v", b"123", "audio/mp4")})
     await api(OWNER, "POST", "/assistant/voice", 422, files={"audio": ("v", b"123", "text/plain")})
 
@@ -177,8 +183,8 @@ async def test_bot_text_and_buttons(api, tg, model):
 
 
 async def test_bot_tells_about_failure(tg, model, monkeypatch):
-    async def busy(body):
+    async def busy(*a):
         raise AiError("ai_busy")
-    monkeypatch.setattr(ai, "call", busy)
+    monkeypatch.setattr(ai, "answer", busy)
     await tg.say(OWNER, text="привет")
     assert "не отвечает" in tg.texts(OWNER)[-1]

@@ -19,8 +19,7 @@ class Config(BaseSettings):
     timezone: str = "Asia/Tashkent"
     # Помощник и голос. Без ключа программа работает, просто без них
     ai_key: str = ""
-    ai_model: str = "gemini-3.8-flash"
-    tts_model: str = "gemini-3.8-flash-lite-tts"
+    ai_model: str = ""  # пусто: обычная модель выбранного сервиса
     # Сколько вопросов в день: защита от неожиданного счёта
     ai_daily_limit: int = 100
     # Сколько действует вход, выданный Telegram при открытии приложения
