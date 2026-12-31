@@ -6,6 +6,10 @@ export const inTg = Boolean(tg?.initData);
 // Мост с приложением Android. В Telegram и браузере его нет
 export const phone = window.Arenda;
 
+// iPad представляется компьютером Mac, но у Mac нет сенсорного экрана
+export const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+export const fromIcon = Boolean(navigator.standalone) || matchMedia('(display-mode: standalone)').matches;
+
 // В приложении и браузере вход по коду из бота, в Telegram он не нужен
 const KEY = 'arenda_token';
 let token = null;

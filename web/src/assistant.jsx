@@ -5,6 +5,8 @@ import { Top } from './owner.jsx';
 import { Act, Wait } from './ui.jsx';
 
 const MAX = 120; // секунд
+// Секунда тишины: iPhone разрешает звук, только если он начат прямо в момент нажатия
+const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 const TYPES = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'];
 
 /* Запись голоса: первое нажатие начинает, второе отправляет */
@@ -66,9 +68,11 @@ export function Assistant() {
   });
   const decide = (d, answer) => async () => { const r = await api(`/assistant/drafts/${d.id}/${answer}`, { method: 'POST' }); setMarks((m) => ({ ...m, [d.id]: r.status })); };
   const speak = (id) => async () => {
-    const url = URL.createObjectURL(await api(`/assistant/${id}/speak`, { method: 'POST', blob: true }));
     player.current?.pause();
-    player.current = new Audio(url);
+    player.current = new Audio(SILENT);
+    player.current.play().catch(() => {});
+    const url = URL.createObjectURL(await api(`/assistant/${id}/speak`, { method: 'POST', blob: true }));
+    player.current.src = url;
     player.current.onended = () => URL.revokeObjectURL(url);
     await player.current.play();
   };

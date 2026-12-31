@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api, inTg, keep, phone, useApp, useLoad } from './lib.js';
+import { api, copy, fromIcon, inTg, iphone, keep, phone, useApp, useLoad } from './lib.js';
 import { Icon, Logo } from './icons.jsx';
 import { Act, Check, Input } from './ui.jsx';
 
@@ -9,13 +9,20 @@ export function Login({ done, setLang }) {
   const [code, setCode] = useState('');
   const digits = code.replace(/\D/g, '').slice(0, 8);
   const enter = async () => {
-    keep((await api('/login', { method: 'POST', body: { code: digits, name: phone?.device() || t.browser } })).token);
+    keep((await api('/login', { method: 'POST', body: { code: digits, name: phone?.device() || (iphone ? 'iPhone' : t.browser) } })).token);
     done();
   };
   return (
     <form className="login" onSubmit={(e) => { e.preventDefault(); e.currentTarget.querySelector('.main').click(); }}>
       <header className="brand"><div className="name"><Logo /><b>Dadom Arenda</b></div></header>
       <div className="stack">
+        {iphone && !fromIcon && (
+          <section className="panel">
+            <h1>{t.toHome}</h1>
+            <p>{t.toHomeWhy}</p>
+            <ol><li>{t.toHome1}</li><li>{t.toHome2}</li><li>{t.toHome3}</li></ol>
+          </section>
+        )}
         <section className="panel">
           <h1>{t.login}</h1>
           <ol><li>{t.login1}</li><li>{t.login2}</li><li>{t.login3}</li></ol>
@@ -42,7 +49,8 @@ export function Phones() {
         <div className="row" key={d.id}><span>{d.name}<small>{d.current ? t.thisPhone : t.seen(t.date(d.seen))}</small></span>
           <Act className="soft small" run={off(d)}>{d.current ? t.leave : t.turnOff}</Act></div>
       ))}
-      {!phone && <><small className="sub">{t.phoneAppText}</small><Act className="soft wide" run={async () => { await api('/devices/invite', { method: 'POST' }); say(t.phoneSent); }}><Icon k="send" s={22} />{inTg ? t.phoneGet : t.phoneGetWeb}</Act></>}
+      {inTg && <><small className="sub">{t.iphoneText}</small><Act className="soft wide" run={async () => { await copy(location.origin); say(t.copied); }}>{t.iphoneCopy}</Act></>}
+      {!phone && !iphone && <><small className="sub">{t.phoneAppText}</small><Act className="soft wide" run={async () => { await api('/devices/invite', { method: 'POST' }); say(t.phoneSent); }}><Icon k="send" s={22} />{inTg ? t.phoneGet : t.phoneGetWeb}</Act></>}
     </section>
   );
 }
