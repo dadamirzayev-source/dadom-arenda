@@ -17,6 +17,12 @@ class Config(BaseSettings):
     database_url: str
     data_dir: Path = Path("/data")
     timezone: str = "Asia/Tashkent"
+    # Помощник и голос. Без ключа программа работает, просто без них
+    ai_key: str = ""
+    ai_model: str = "gemini-3.8-flash"
+    tts_model: str = "gemini-3.8-flash-lite-tts"
+    # Сколько вопросов в день: защита от неожиданного счёта
+    ai_daily_limit: int = 100
     # Сколько действует вход, выданный Telegram при открытии приложения
     init_data_ttl: int = 24 * 3600
 

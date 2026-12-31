@@ -8,6 +8,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from . import notify
+from .assistant import clean
 from .config import config
 from .db import Session
 from .models import Lease, Notice, Reminder
@@ -140,6 +141,10 @@ async def tick() -> None:
             text = await digest(s, lang, cfg["sections"])
             await s.commit()
             await once(s, key, config.owner_id, text, kb([app_button(lang)]))
+        if clock >= "04:00" and not await s.get(Notice, f"clean:{d}"):
+            await clean(s)
+            s.add(Notice(key=f"clean:{d}"))
+            await s.commit()
         if clock >= cfg["tenant_time"]:
             for x in await leases(s, Lease.status == "active", Lease.tenant_id.is_not(None)):
                 for kind, text, markup in tenant_messages(x, d):

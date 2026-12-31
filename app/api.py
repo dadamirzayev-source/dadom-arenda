@@ -182,7 +182,7 @@ async def need_flat(s, flat_id: int) -> Flat:
 
 async def me_out(w: Who, s) -> dict:
     return dict(staff=w.staff, name=w.user.name, lang=w.user.lang, remind_days=w.user.remind_days, today=today(),
-                bot=await notify.username(), phone_known=bool(w.user.phone))
+                ai=w.staff and bool(config.ai_key), bot=await notify.username(), phone_known=bool(w.user.phone))
 
 
 @api.get("/me")

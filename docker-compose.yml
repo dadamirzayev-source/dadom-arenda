@@ -26,6 +26,9 @@ services:
       OWNER_ID: ${OWNER_ID:?Заполните OWNER_ID в файле .env}
       ADMIN_ID: ${ADMIN_ID:?Заполните ADMIN_ID в файле .env}
       APP_URL: https://${DOMAIN:?Заполните DOMAIN в файле .env}
+      AI_KEY: ${AI_KEY:-}
+      AI_MODEL: ${AI_MODEL:-gemini-3.8-flash}
+      AI_DAILY_LIMIT: ${AI_DAILY_LIMIT:-100}
       DATABASE_URL: postgresql+asyncpg://arenda:${DB_PASSWORD}@db:5432/arenda
     volumes: ["photos:/data"]
     # Порт виден только самому серверу, снаружи доступ идёт через HTTPS

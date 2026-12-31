@@ -159,6 +159,28 @@ class Reminder(Base):
     flat: Mapped[Flat | None] = relationship()
 
 
+class Chat(Base):
+    """Разговор с помощником."""
+    __tablename__ = "chat"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    role: Mapped[str] = mapped_column(String(5))  # user | model
+    text: Mapped[str] = mapped_column(Text)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class Draft(Base):
+    """Запись, которую подготовил помощник. Начинает действовать только после «Верно»."""
+    __tablename__ = "drafts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    chat_id: Mapped[int] = mapped_column(ForeignKey("chat.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    data: Mapped[Any] = mapped_column(JSON)
+    text: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(8), default="wait")  # wait | yes | no | replaced
+
+
 class Setting(Base):
     __tablename__ = "settings"
     key: Mapped[str] = mapped_column(String(40), primary_key=True)

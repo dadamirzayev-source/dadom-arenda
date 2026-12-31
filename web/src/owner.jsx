@@ -74,6 +74,7 @@ export function Home() {
             <p>{t.rented(active.length, total)}</p></div>
           <Skyline />
         </section>
+        {me.ai && <button type="button" className="main helper" onClick={() => go('assistant')}><Icon k="chat" s={26} />{t.askHelper}</button>}
         <div className={few ? 'homes' : 'homes many'}>
           {cards.map((c) => (
             <button type="button" className="home" key={c.id} onClick={() => go('flat', { id: c.id })}>

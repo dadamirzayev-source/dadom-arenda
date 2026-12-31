@@ -21,7 +21,7 @@ from aiogram.methods import AnswerCallbackQuery, SendMessage
 from aiogram.types import CallbackQuery, Chat, Message, Update, User
 
 from app import bot as botmod
-from app import jobs, money, notify, service
+from app import assistant, jobs, money, notify, service
 from app.config import config
 from app.db import engine
 from app.main import app
@@ -52,7 +52,7 @@ def clock(monkeypatch):
     c = Clock()
     c.set("2027-01-01 12:00")
     monkeypatch.setattr(service, "now", lambda: c.at)
-    for module in (botmod, jobs, money):
+    for module in (botmod, jobs, money, assistant):
         monkeypatch.setattr(module, "now", lambda: c.at)
     return c
 

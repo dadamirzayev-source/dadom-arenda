@@ -19,7 +19,6 @@ T = {
         "next": "Следующая оплата {date}: <b>{sum}</b>.",
         "open": "Открыть",
         "lang_ok": "Язык: русский",
-        "voice": "Напоминания голосом появятся на следующем этапе. Пока откройте приложение.",
         "unknown": "Нажмите кнопку, чтобы открыть приложение.",
         "owner_linked": "<b>{name}</b> подключился к боту.\nКвартира: {flat}",
         "claim": "<b>{name}</b> сообщает об оплате: <b>{sum}</b>\nКвартира: {flat}\nДеньги пришли?",
@@ -59,6 +58,12 @@ T = {
         "lent_due": "{name} должен вернуть {sum} {date}", "borrowed_due": "Вы должны вернуть: {name}, {sum} {date}",
         "remind": "<b>{text}</b>", "remind_flat": "<b>{text}</b>\nКвартира: {flat}",
         "r_done": "Сделано", "r_hour": "Через час", "r_day": "Завтра", "r_ok": "Отмечено.", "r_later": "Напомню {when}.", "r_old": "Это напоминание уже закрыто.",
+        "heard": "Услышал: «{text}»", "say": "Прослушать", "right": "Верно", "wrong": "Отменить",
+        "ai_off": "Помощник пока не подключён. Откройте приложение, там всё можно записать вручную.", "ai_key": "Ключ помощника не подходит. Нужен программист.", "ai_busy": "Помощник сейчас не отвечает. Попробуйте через минуту.", "ai_limit": "На сегодня вопросов достаточно, лимит исчерпан. Завтра помощник снова ответит.", "ai_silent": "Не расслышал. Скажите ещё раз, чуть громче.", "ai_long": "Голосовое длиннее двух минут. Скажите короче.", "ai_unsure": "Не уверен в цифрах. Посмотрите, пожалуйста, в разделе «Деньги».",
+        "dr_yes": "Готово, записал.", "dr_no": "Отменил, ничего не записано.", "dr_old": "Это уже неактуально.", "dr_fail": "Не получилось записать: данные изменились или время прошло. Попробуйте ещё раз.",
+        "dr_reminder": "Напоминание: {text}\n{when}", "dr_in": "Приход: {sum}\n{what}", "dr_out": "Расход: {sum}\n{what}", "dr_lent": "Дали в долг: {name}, {sum}", "dr_borrowed": "Взяли в долг: {name}, {sum}", "dr_due": "вернуть до {date}", "dr_back_lent": "{name} вернул вам {sum}", "dr_back_borrowed": "Вы вернули: {name}, {sum}", "dr_rent": "Получена аренда: {sum}\n{name}, {flat}",
+        "rep_week": "каждую неделю", "rep_month": "каждый месяц", "rep_year": "каждый год",
+        "cat_salary": "Зарплата, пенсия", "cat_sale": "Продажа", "cat_repair": "Ремонт", "cat_utility": "Коммуналка", "cat_tax": "Налоги", "cat_furniture": "Мебель, техника", "cat_family": "Семья и дом", "cat_transport": "Транспорт", "cat_other": "Другое",
         "usd": "$", "uzs": "сум",
     },
     "uz": {
@@ -72,7 +77,6 @@ T = {
         "next": "Keyingi to‘lov {date}: <b>{sum}</b>.",
         "open": "Ochish",
         "lang_ok": "Til: o‘zbekcha",
-        "voice": "Ovozli eslatmalar keyingi bosqichda qo‘shiladi. Hozircha ilovani oching.",
         "unknown": "Ilovani ochish uchun tugmani bosing.",
         "owner_linked": "<b>{name}</b> botga ulandi.\nKvartira: {flat}",
         "claim": "<b>{name}</b> to‘lov qilganini aytdi: <b>{sum}</b>\nKvartira: {flat}\nPul keldimi?",
@@ -112,9 +116,20 @@ T = {
         "lent_due": "{name} qaytarishi kerak: {sum}, {date}", "borrowed_due": "Siz qaytarishingiz kerak: {name}, {sum}, {date}",
         "remind": "<b>{text}</b>", "remind_flat": "<b>{text}</b>\nKvartira: {flat}",
         "r_done": "Bajarildi", "r_hour": "Bir soatdan keyin", "r_day": "Ertaga", "r_ok": "Belgilandi.", "r_later": "Eslataman: {when}.", "r_old": "Bu eslatma allaqachon yopilgan.",
+        "heard": "Eshitdim: «{text}»", "say": "Tinglash", "right": "To‘g‘ri", "wrong": "Bekor qilish",
+        "ai_off": "Yordamchi hali ulanmagan. Ilovani oching, u yerda hammasini qo‘lda yozish mumkin.", "ai_key": "Yordamchi kaliti mos emas. Dasturchi kerak.", "ai_busy": "Yordamchi hozir javob bermayapti. Bir daqiqadan keyin urining.", "ai_limit": "Bugungi savollar soni tugadi. Ertaga yana javob beradi.", "ai_silent": "Eshitolmadim. Yana bir marta, balandroq ayting.", "ai_long": "Ovozli xabar ikki daqiqadan uzun. Qisqaroq ayting.", "ai_unsure": "Raqamlarga ishonchim komil emas. Iltimos, «Pul» bo‘limiga qarang.",
+        "dr_yes": "Tayyor, yozib qo‘ydim.", "dr_no": "Bekor qilindi, hech narsa yozilmadi.", "dr_old": "Bu endi dolzarb emas.", "dr_fail": "Yozib bo‘lmadi: ma’lumot o‘zgargan yoki vaqt o‘tgan. Qayta urining.",
+        "dr_reminder": "Eslatma: {text}\n{when}", "dr_in": "Kirim: {sum}\n{what}", "dr_out": "Chiqim: {sum}\n{what}", "dr_lent": "Qarz berdingiz: {name}, {sum}", "dr_borrowed": "Qarz oldingiz: {name}, {sum}", "dr_due": "qaytarish muddati {date}", "dr_back_lent": "{name} sizga {sum} qaytardi", "dr_back_borrowed": "Siz qaytardingiz: {name}, {sum}", "dr_rent": "Ijara olindi: {sum}\n{name}, {flat}",
+        "rep_week": "har hafta", "rep_month": "har oy", "rep_year": "har yili",
+        "cat_salary": "Oylik, pensiya", "cat_sale": "Sotuv", "cat_repair": "Ta’mirlash", "cat_utility": "Kommunal", "cat_tax": "Soliqlar", "cat_furniture": "Mebel, texnika", "cat_family": "Oila va uy", "cat_transport": "Transport", "cat_other": "Boshqa",
         "usd": "$", "uzs": "so‘m",
     },
 }
+
+
+def plain(lang: str, key: str, **kw) -> str:
+    """Без экранирования: для приложения и базы."""
+    return T.get(lang, T["ru"])[key].format(**kw)
 
 
 def t(lang: str, key: str, **kw) -> str:

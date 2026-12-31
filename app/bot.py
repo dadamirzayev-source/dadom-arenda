@@ -1,16 +1,21 @@
+import asyncio
 from datetime import timedelta
+from html import escape
 
-from aiogram import Dispatcher, F, Router
+from aiogram import Bot, Dispatcher, F, Router
 from aiogram.filters import Command, CommandStart
-from aiogram.types import (CallbackQuery, ErrorEvent, KeyboardButton, Message, ReplyKeyboardMarkup,
+from aiogram.types import (BufferedInputFile, CallbackQuery, ErrorEvent, KeyboardButton, Message, ReplyKeyboardMarkup,
                            ReplyKeyboardRemove)
+from aiogram.utils.chat_action import ChatActionSender
 from sqlalchemy import select
 
-from . import actions, notify
+from . import actions, ai, assistant, notify
+from .ai import AiError
+from .auth import Who
 from .config import config
 from .db import Session
 from .logic import normalize_phone
-from .models import Lease, Reminder, User
+from .models import Chat, Lease, Reminder, User
 from .notify import B, app_button, kb
 from .service import get_user, now, one_lease, owner_lang, today
 from .texts import day, money, t
@@ -164,13 +169,80 @@ async def from_tenant(c: CallbackQuery):
             await c.message.reply(text)
 
 
+def answer_kb(lang: str, note, drafts):
+    if not drafts:
+        return kb([B(text=t(lang, "say"), callback_data=f"say:{note.id}")])
+    return None
+
+
+async def assist(m: Message, user: User, question: str) -> None:
+    note, drafts = await assistant.ask(Who(user, True), question)
+    await m.answer(escape(note.text, quote=False), reply_markup=answer_kb(user.lang, note, drafts))
+    for d in drafts:
+        await m.answer("<b>" + escape(d.text, quote=False) + "</b>", reply_markup=kb(
+            [B(text=t(user.lang, "right"), callback_data=f"d_yes:{d.id}"), B(text=t(user.lang, "wrong"), callback_data=f"d_no:{d.id}")]))
+
+
+@router.message(F.voice | F.text, F.from_user.id.in_(config.staff))
+async def talk(m: Message, bot: Bot):
+    async with Session() as s:
+        user = await person(s, m)
+    lang = user.lang
+    if not config.ai_key:
+        await m.answer(t(lang, "ai_off"), reply_markup=kb([app_button(lang)]))
+        return
+    try:
+        async with ChatActionSender.typing(chat_id=m.chat.id, bot=bot):
+            question = m.text
+            if m.voice:
+                if m.voice.duration > 120:
+                    await m.answer(t(lang, "ai_long"))
+                    return
+                raw = await bot.download(m.voice.file_id)
+                question = await assistant.listen(raw.read(), "audio/ogg")
+                await m.reply(t(lang, "heard", text=question))
+            await assist(m, user, question[:1500])
+    except AiError as e:
+        await m.answer(t(lang, str(e)))
+        if str(e) == "ai_key":
+            await notify.alert("Ключ помощника не подходит")
+
+
+@router.callback_query(F.data.regexp(r"^d_(yes|no):\d+$"))
+async def draft(c: CallbackQuery):
+    if c.from_user.id not in config.staff:
+        return await c.answer()
+    what, did = c.data.split(":")
+    async with Session() as s:
+        user = await person(s, c)
+        code = await assistant.apply(s, Who(user, True), int(did), what == "d_yes")
+    await c.answer()
+    if isinstance(c.message, Message):
+        await c.message.edit_reply_markup(reply_markup=None)
+        await c.message.reply(t(user.lang, code))
+
+
+@router.callback_query(F.data.regexp(r"^say:\d+$"))
+async def read_aloud(c: CallbackQuery):
+    async with Session() as s:
+        user = await person(s, c)
+        note = await s.get(Chat, int(c.data.split(":")[1]))
+    await c.answer()
+    if c.from_user.id not in config.staff or not note or note.user_id != user.id or not isinstance(c.message, Message):
+        return
+    try:
+        wav = await ai.speak(note.text)
+        voice = await asyncio.to_thread(ai.to_voice, wav)
+        await c.message.reply_voice(BufferedInputFile(voice, "answer.ogg"))
+    except AiError as e:
+        await c.message.reply(t(user.lang, str(e)))
+
+
 @router.message()
 async def other(m: Message):
     async with Session() as s:
         user = await person(s, m)
-        if m.voice and user.tg_id in config.staff:
-            await m.answer(t(user.lang, "voice"), reply_markup=kb([app_button(user.lang)]))
-        elif user.phone or user.tg_id in config.staff:
+        if user.phone or user.tg_id in config.staff:
             await m.answer(t(user.lang, "unknown"), reply_markup=kb([app_button(user.lang)]))
         else:
             await welcome(m, user, s)
