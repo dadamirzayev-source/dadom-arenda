@@ -8,16 +8,33 @@ DOMAIN=arenda.188-227-106-113.sslip.io
 stop() { echo; echo "ОСТАНОВКА: $1"; exit 1; }
 
 if [ ! -f .env ]; then
-  echo "Вставьте токен бота от BotFather и нажмите Enter (на экране он не появится):"
-  read -rs TOKEN; TOKEN=$(printf %s "$TOKEN" | tr -d '[:space:]')
-  [[ $TOKEN =~ ^[0-9]+:[A-Za-z0-9_-]{30,}$ ]] || stop "это не похоже на токен. Запустите ещё раз."
+  echo "Вставьте токен бота от BotFather и отправьте (на экране он не появится):"
+  TOKEN=
+  for _ in $(seq 8); do
+    read -rs LINE || break
+    # Берём сам токен, даже если вокруг него пробелы, текст или служебные символы терминала
+    TOKEN=$(printf %s "$LINE" | grep -oE '[0-9]{6,}:[A-Za-z0-9_-]{30,}' | head -1)
+    [ -n "$TOKEN" ] && break
+    if [ -z "$(printf %s "$LINE" | tr -d '[:space:][:cntrl:]')" ]; then
+      echo "Пришла пустая строка. Жду токен:"
+    else
+      echo "Получено знаков: ${#LINE}, но токена среди них нет. Он выглядит так: 1234567890:AAE... Попробуйте ещё раз:"
+    fi
+  done
+  [ -n "$TOKEN" ] || stop "токен не получен. Запустите установку ещё раз."
   # Токен передаётся через ввод, а не в команде: так его не видно в списке процессов
   ANSWER=$(printf 'url = "https://api.telegram.org/bot%s/getMe"\n' "$TOKEN" | curl -sS -m 20 -K - 2>&1)
   [[ $ANSWER == *'"ok":true'* ]] || stop "Telegram не принял токен или не отвечает. Проверьте токен."
   echo "Бот найден: @$(printf %s "$ANSWER" | sed -E 's/.*"username":"([^"]+)".*/\1/')"
   echo "Введите ваш Telegram ID (только цифры):"
-  read -r ID; ID=$(printf %s "$ID" | tr -d '[:space:]')
-  [[ $ID =~ ^[0-9]{5,15}$ ]] || stop "ID должен состоять из цифр."
+  ID=
+  for _ in $(seq 8); do
+    read -r LINE || break
+    ID=$(printf %s "$LINE" | grep -oE '[0-9]{5,15}' | head -1)
+    [ -n "$ID" ] && break
+    echo "Нужны только цифры. Попробуйте ещё раз:"
+  done
+  [ -n "$ID" ] || stop "ID не получен. Запустите установку ещё раз."
   ss -ltn | grep -q ":$PORT " && stop "порт $PORT занят другим проектом."
   (umask 077; cat > .env <<ENV
 BOT_TOKEN=$TOKEN
