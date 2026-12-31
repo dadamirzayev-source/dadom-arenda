@@ -14,9 +14,10 @@ from .auth import Who, staff, who
 from .config import config
 from .db import get_session
 from .logic import guess_currency, normalize_phone
-from .models import Flat, Lease, Meter, Payment, User
-from .service import (add_charges, claimed, free_flats, get_settings, leases, log, one_lease, owner_lang, paid,
-                      save_settings, state, to_pay, today)
+from .models import Entry, Flat, Lease, Meter, Payment, Reminder, User
+from .service import (add_charges, claimed, free_flats, get_settings, leases, loan_left, loans, log, one_lease,
+                      owner_lang, paid, reminders, save_settings, state, to_pay, today)
+from .views import entries, entry_out, loan_out, reminder_out
 from .texts import day, money, t
 
 api = APIRouter(prefix="/api")
@@ -222,7 +223,9 @@ async def home(w: Boss, s: S):
     return dict(leases=rows, free=[flat_out(f) for f in await free_flats(s)],
                 monthly=totals((x.currency, x.price) for x in active),
                 debt=totals((x.currency, state(x).debt) for x in every),
-                deposits=totals((x.currency, x.deposit) for x in active))
+                deposits=totals((x.currency, x.deposit) for x in active),
+                loans=[loan_out(x) for x in await loans(s) if loan_left(x)],
+                reminders=[reminder_out(r) for r in await reminders(s)])
 
 
 @api.get("/flats")
@@ -252,6 +255,8 @@ async def flat_one(flat_id: int, w: Boss, s: S):
     rows = await leases(s, Lease.flat_id == flat_id)
     await s.commit()
     return flat_out(f) | dict(lease=next((lease_out(x, True) for x in rows if x.status == "active"), None),
+                              reminders=[reminder_out(r) for r in await reminders(s, Reminder.flat_id == flat_id)],
+                              entries=[entry_out(e) for e in await entries(s, Entry.flat_id == flat_id)][:20],
                               history=[lease_out(x, True) for x in reversed(rows) if x.status == "ended"])
 
 

@@ -5,21 +5,30 @@ import { FlatPic, HOUSES, House } from './house.jsx';
 import { Calm, Icon, Logo, Skyline } from './icons.jsx';
 import building from './img/building.webp';
 
-const Sums = ({ v, empty }) => {
+export const Sums = ({ v, empty }) => {
   const { t } = useApp();
   const list = [v.UZS && t.money(v.UZS, 'UZS'), v.USD && t.money(v.USD, 'USD')].filter(Boolean);
   return list.length ? list.map((s) => <span key={s} style={{ display: 'block' }}>{s}</span>) : empty;
 };
 
+export const sumLoans = (list, side) => list.filter((l) => l.side === side).reduce((o, l) => ({ ...o, [l.currency]: o[l.currency] + l.left }), { UZS: 0, USD: 0 });
+
 export const Back = () => {
   const { t, back } = useApp();
   return <button type="button" className="quiet" style={{ alignSelf: 'flex-start', padding: 0 }} onClick={() => back()}>‹ {t.back}</button>;
 };
-const Top = ({ title, sub }) => <header className="top"><div><Back /><h1>{title}</h1>{sub && <small>{sub}</small>}</div></header>;
+export const Top = ({ title, sub }) => <header className="top"><div><Back /><h1>{title}</h1>{sub && <small>{sub}</small>}</div></header>;
 
 /* Список дел собирается из договоров: сначала то, что требует ответа */
-function todo(leases, t, today) {
+function todo({ leases, reminders, loans }, t, today) {
   const out = [];
+  for (const r of reminders) {
+    if (!r.sent && daysBetween(today, r.date) > 14) continue;
+    out.push({ key: 'r' + r.id, kind: 'reminder', date: r.date, what: r.text, note: [r.flat, r.sent ? t.undone : `${t.rel(r.date)}, ${r.time}`].filter(Boolean).join(', '), red: r.sent, x: r });
+  }
+  for (const l of loans) {
+    if (l.due && daysBetween(today, l.due) <= 14) out.push({ key: 'l' + l.id, kind: 'loan', date: l.due, what: l.side === 'lent' ? t.toReturn(l.person) : t.youReturn(l.person), note: `${t.money(l.left, l.currency)}, ${t.rel(l.due)}`, red: l.due < today, x: l });
+  }
   for (const x of leases) {
     const at = (kind, date, what, note, red) => out.push({ key: kind + x.id, kind, date, what, note, red, x });
     if (x.claim) at('claim', x.claim.paid_on, t.claims(x.tenant_name), `${x.flat}, ${t.money(x.claim.amount, x.currency)}`);
@@ -41,7 +50,7 @@ export function Home() {
   if (!total && !data.leases.length) {
     return <div className="empty"><House /><h1>{t.firstFlat}</h1><p>{t.firstFlatText}</p><button type="button" className="main" onClick={() => go('flat-form')}>{t.addFlat}</button></div>;
   }
-  const list = todo(data.leases, t, me.today);
+  const list = todo(data, t, me.today);
   const few = total <= 2;
   const short = (iso) => `${parts(iso)[2]} ${SHORT[t.lang][parts(iso)[1] - 1]}`;
   const badge = (x) => (x.overdue_days ? ['bad', t.overdue(t.days(x.overdue_days))] : x.debt ? ['pay', t.payOn(t.today)] : ['', x.next_due ? t.payOn(short(x.next_due)) : t.leased]);
@@ -81,15 +90,21 @@ export function Home() {
           </button>
           <div><span className="tile"><Icon k="shield" /></span><small>{t.deposits}</small><b><Sums v={data.deposits} empty={t.no} /></b></div>
         </div>
+        {data.loans.length > 0 && (
+          <div className="twin plain">
+            {['lent', 'borrowed'].map((side) => <button type="button" key={side} onClick={() => go('money')}><small>{side === 'lent' ? `${t.lentTo}: ${t.byPeople.toLowerCase()}` : t.borrowedFrom}</small><b className={side === 'lent' ? 'blue' : 'red'}><Sums v={sumLoans(data.loans, side)} empty={t.no} /></b></button>)}
+          </div>
+        )}
         <section className="panel">
           <h2><span className="tile"><Icon k="list" /></span>{t.next}</h2>
           {!list.length && <div className="none"><p>{t.nothing}</p><Calm /></div>}
           {list.map((i) => (
-            <button type="button" className="todo" key={i.key} onClick={() => (i.kind === 'claim' ? go('claim', { id: i.x.claim.id }) : go('flat', { id: i.x.flat_id }))}>
+            <button type="button" className="todo" key={i.key} onClick={() => (i.kind === 'claim' ? go('claim', { id: i.x.claim.id }) : i.kind === 'reminder' ? go('reminder', { item: i.x }) : i.kind === 'loan' ? go('loan', { id: i.x.id }) : go('flat', { id: i.x.flat_id }))}>
               <time dateTime={i.date}><b>{parts(i.date)[2]}</b>{SHORT[t.lang][parts(i.date)[1] - 1]}</time>
               <span><strong>{i.what}</strong><small className={i.red ? 'red' : ''}>{i.note}</small></span>
             </button>
           ))}
+          <button type="button" className="soft wide" onClick={() => go('reminder')}><Icon k="bell" s={22} />{t.addReminder}</button>
         </section>
       </div>
     </>
@@ -207,6 +222,16 @@ export function FlatPage({ id }) {
             <button type="button" className="soft" style={{ width: '100%', marginTop: 12 }} onClick={() => { setDraft({}); setSheet('meters'); }}>{t.addMeters}</button>
           </section>
         )}
+        <section><h2>{t.works}</h2>
+          {!f.reminders.length && <p style={{ color: 'var(--soft)' }}>{t.noWorks}</p>}
+          {f.reminders.map((r) => <button type="button" className="row tap" key={r.id} onClick={() => go('reminder', { item: r })}><span>{r.text}</span><b className={r.sent ? 'red' : ''}>{r.sent ? t.undone : `${t.date(r.date)}, ${r.time}`}</b></button>)}
+          <button type="button" className="soft wide" onClick={() => go('reminder', { flat: f })}><Icon k="bell" s={22} />{t.addReminder}</button>
+        </section>
+        <section><h2>{t.spent}</h2>
+          {!f.entries.length && <p style={{ color: 'var(--soft)' }}>{t.noRecords}</p>}
+          {f.entries.map((e) => <div className="row" key={e.id}><span>{t['c_' + e.category]}<small>{[t.date(e.on), e.note].filter(Boolean).join(', ')}</small></span><b className={e.kind === 'out' ? 'red' : 'blue'}>{e.kind === 'out' ? '− ' : '+ '}{t.money(e.amount, e.currency)}</b></div>)}
+          <button type="button" className="soft wide" onClick={() => go('entry', { kind: 'out', flat: f })}>{t.addExpense}</button>
+        </section>
         {x?.note && <section><h2>{t.note}</h2><p style={{ whiteSpace: 'pre-line' }}>{x.note}</p></section>}
         {f.note && <section><h2>{t.note}</h2><p style={{ whiteSpace: 'pre-line' }}>{f.note}</p></section>}
         {x && (
@@ -350,49 +375,6 @@ export function EndLease({ lease: x }) {
       <div className="foot"><Act className="danger" run={run}>{t.finishBtn}</Act></div>
     </>
   );
-}
-
-export function MoneyPage() {
-  const { t, go } = useApp();
-  const [tab, setTab] = useState('debt');
-  return (
-    <>
-      <header className="top"><h1>{t.cash}</h1></header>
-      <div className="pad"><Pick label={t.cash} value={tab} set={setTab} options={[['debt', t.debtors], ['all', t.allPays]]} />{tab === 'debt' ? <Debtors go={go} /> : <Payments go={go} />}</div>
-    </>
-  );
-}
-
-function Debtors({ go }) {
-  const { t } = useApp();
-  const { data, error, reload } = useLoad('/home');
-  if (!data) return <Wait {...{ error, reload }} />;
-  const list = data.leases.filter((x) => x.debt).sort((a, b) => b.overdue_days - a.overdue_days);
-  if (!list.length) return <div className="empty"><h2>{t.noDebts}</h2></div>;
-  return (
-    <>
-      <div><small>{t.owe}</small><div className="big red"><Sums v={data.debt} /></div></div>
-      <div className="panel">{list.map((x) => (
-        <button type="button" className="todo" style={{ gridTemplateColumns: 'minmax(0, 1fr) auto' }} key={x.id} onClick={() => go('flat', { id: x.flat_id })}>
-          <span><strong>{x.tenant_name}</strong><small>{x.flat}{x.status === 'ended' ? `, ${t.left}` : ''}</small><br /><small className={x.overdue_days ? 'red' : ''}>{x.overdue_days ? t.overdue(t.days(x.overdue_days)) : t.today}</small></span><b>{t.money(x.debt, x.currency)}</b>
-        </button>
-      ))}</div>
-    </>
-  );
-}
-
-function Payments({ go }) {
-  const { t } = useApp();
-  const { data, error, reload } = useLoad('/payments');
-  if (!data) return <Wait {...{ error, reload }} />;
-  if (!data.length) return <div className="empty"><h2>{t.noPayments}</h2></div>;
-  const wait = data.filter((p) => p.status === 'claimed');
-  const row = (p) => (
-    <button type="button" className="todo" style={{ gridTemplateColumns: 'minmax(0, 1fr) auto' }} key={p.id} onClick={() => (p.status === 'claimed' ? go('claim', { id: p.id }) : go('flat', { id: p.flat_id }))}>
-      <span><strong>{p.tenant_name}</strong><small>{t.date(p.paid_on)}, {p.flat}{p.source === 'deposit' ? `, ${t.fromDeposit}` : ''}</small></span><b className="blue">{t.money(p.amount, p.currency)}</b>
-    </button>
-  );
-  return <>{wait.length > 0 && <section className="tip"><h2>{t.confirmWait}</h2>{wait.map(row)}</section>}<div className="panel">{data.filter((p) => p.status !== 'claimed').map(row)}</div></>;
 }
 
 export function Claim({ id }) {

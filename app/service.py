@@ -8,13 +8,13 @@ from sqlalchemy.orm import selectinload
 
 from .config import config
 from .logic import Balance, balance, dues_until
-from .models import Charge, Flat, Lease, Log, Payment, Setting, User
+from .models import Charge, Flat, Lease, Loan, Log, Payment, Reminder, Setting, User
 
 DEFAULTS = {
     "digest_time": "09:00",
     "tenant_time": "10:00",
     "phone": "",
-    "sections": {k: True for k in ("claims", "overdue", "today", "soon", "contracts", "reg", "free", "debt")},
+    "sections": {k: True for k in ("claims", "overdue", "today", "soon", "contracts", "reg", "tasks", "loans", "free", "debt")},
 }
 
 FULL = (selectinload(Lease.flat), selectinload(Lease.tenant), selectinload(Lease.charges),
@@ -110,6 +110,20 @@ async def link_by_phone(s: AsyncSession, user: User) -> list[Lease]:
         lease.tenant = user
     await s.flush()
     return found
+
+
+async def loans(s: AsyncSession, *where) -> list[Loan]:
+    return list((await s.scalars(select(Loan).where(~Loan.cancelled, *where).options(selectinload(Loan.returns))
+                                 .order_by(Loan.id).execution_options(populate_existing=True))).all())
+
+
+def loan_left(x: Loan) -> int:
+    return x.amount - sum(r.amount for r in x.returns if not r.cancelled)
+
+
+async def reminders(s: AsyncSession, *where) -> list[Reminder]:
+    return list((await s.scalars(select(Reminder).where(Reminder.status == "active", *where)
+                                 .options(selectinload(Reminder.flat)).order_by(Reminder.at))).all())
 
 
 async def free_flats(s: AsyncSession) -> list[Flat]:

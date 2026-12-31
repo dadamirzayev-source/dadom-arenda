@@ -1,68 +1,7 @@
 """Проверяет сами кнопки бота: события подаются так же, как их присылает Telegram."""
-from datetime import datetime
+from aiogram.types import Contact
 
-import pytest
-from aiogram import Bot
-from aiogram.client.default import DefaultBotProperties
-from aiogram.client.session.base import BaseSession
-from aiogram.methods import AnswerCallbackQuery, SendMessage
-from aiogram.types import CallbackQuery, Chat, Contact, Message, Update, User
-
-from app import bot as botmod
-from app import notify
 from tests.conftest import AZIZ, OWNER
-
-
-class Fake(BaseSession):
-    def __init__(self):
-        super().__init__()
-        self.out = []
-
-    async def close(self): ...
-
-    async def stream_content(self, *a, **k):
-        yield b""
-
-    async def make_request(self, bot, method, timeout=None):
-        self.out.append(method)
-        if isinstance(method, SendMessage):
-            return Message(message_id=len(self.out), date=datetime.now(), chat=Chat(id=method.chat_id, type="private"), text=method.text)
-        return True
-
-
-@pytest.fixture(scope="session")
-def dp():
-    return botmod.dispatcher()
-
-
-@pytest.fixture
-def tg(dp, api, monkeypatch):
-    session = Fake()
-    bot = Bot("123456:TEST", session=session, default=DefaultBotProperties(parse_mode="HTML"))
-    monkeypatch.setattr(notify, "bot", bot)
-
-    async def real(tg_id, text, markup=None):
-        await bot.send_message(tg_id, text, reply_markup=markup)
-        return True
-    monkeypatch.setattr(notify, "send", real)
-
-    def base(i):
-        return dict(message_id=1, date=datetime.now(), chat=Chat(id=i, type="private"),
-                    from_user=User(id=i, is_bot=False, first_name="Т"))
-
-    class Tg:
-        def texts(self, to): return [m.text for m in session.out if isinstance(m, SendMessage) and m.chat_id == to]
-        def last(self, to): return [m for m in session.out if isinstance(m, SendMessage) and m.chat_id == to][-1]
-
-        async def say(self, i, **kw):
-            await dp.feed_update(bot, Update(update_id=1, message=Message(**base(i), **kw)))
-
-        async def press(self, i, data):
-            await dp.feed_update(bot, Update(update_id=1, callback_query=CallbackQuery(
-                id="1", from_user=User(id=i, is_bot=False, first_name="Т"), chat_instance="1", data=data,
-                message=Message(**base(i), text="x"))))
-            assert any(isinstance(m, AnswerCallbackQuery) for m in session.out)
-    return Tg()
 
 
 def share(i, phone="+998905550142"):

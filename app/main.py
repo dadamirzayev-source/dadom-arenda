@@ -13,6 +13,7 @@ from sqlalchemy import text
 
 from . import jobs, notify
 from .api import api
+from .money import money_api
 from .bot import dispatcher
 from .config import config
 from .db import Session
@@ -48,6 +49,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Dadom Arenda", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(api)
+app.include_router(money_api)
 
 
 @app.exception_handler(Exception)

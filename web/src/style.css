@@ -127,3 +127,18 @@ nav [aria-current] { background: #1660d2; color: #fff; box-shadow: none; --icbg:
 @media (max-width: 350px) { .home { grid-template-columns: 96px minmax(0, 1fr) 22px; } .none { grid-template-columns: minmax(0, 1fr) 110px; } .twin > * { grid-template-columns: 1fr; } }
 .card .ends { flex-wrap: wrap; gap: 2px 12px; } .card div > .badge { display: inline-flex; margin-top: 6px; }
 @media (max-width: 350px) { .brand img { height: 118px; right: -26px; } .badge { padding: 4px 9px; font-size: 14px; } }
+
+/* Второй этап */
+.wide { width: 100%; margin-top: 12px; gap: 8px; } .sub { display: block; margin-top: 10px; }
+.row.tap { width: 100%; background: none; text-align: left; } .row.tap strong { color: var(--ink); font-weight: 600; }
+.headsum { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; } .headsum b { text-align: right; font-size: 19px; }
+.stackhead { flex-direction: column; align-items: stretch; gap: 14px; } .plus, .minus { min-height: 56px; border-radius: 18px; font-size: 18px; font-weight: 600; background: #fff; color: #0a6b1b; } .minus { color: #a02f00; }
+.plain > * { grid-template-columns: 1fr !important; gap: 4px !important; background: #fff !important; }
+select { width: 100%; min-height: 52px; padding: 0 14px; border: 1px solid #8a96b5; border-radius: 12px; background: #fff; font: inherit; font-size: 18px; font-weight: 500; color: inherit; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; } .chips button { min-height: 46px; padding: 6px 16px; border-radius: 23px; background: #dbe7ff; font-weight: 500; } .chips [aria-pressed=true] { background: var(--blue); color: #fff; }
+.monthbar { display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; text-align: center; font-size: 19px; } .monthbar b::first-letter { text-transform: uppercase; } .monthbar .icon { background: #fff; width: 48px; height: 48px; }
+.pad > .netcard { padding: 18px 20px; }
+.bars { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; align-items: end; text-align: center; margin-top: 8px; } .pairbar { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; align-items: end; height: 136px; }
+.bars em { font-style: normal; font-size: 12px; font-weight: 600; display: block; white-space: nowrap; margin: 0 -6px; } .bars i { display: block; border-radius: 5px 5px 0 0; } i.in { background: #2a78ea; } i.out { background: #e58a5e; } .bars .now small { color: var(--ink); font-weight: 700; }
+.legend { display: flex; gap: 18px; margin-top: 10px; font-size: 15px; } .legend span { display: flex; align-items: center; gap: 7px; } .legend i { width: 13px; height: 13px; border-radius: 4px; }
+.pad > .chips { padding: 0 4px; }

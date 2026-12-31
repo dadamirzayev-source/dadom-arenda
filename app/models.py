@@ -106,6 +106,59 @@ class Meter(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class Entry(Base):
+    """Приход или расход, не связанный с оплатой аренды арендатором."""
+    __tablename__ = "entries"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(3))  # in | out
+    amount: Mapped[int] = mapped_column(BigInteger)
+    currency: Mapped[str] = mapped_column(String(3))
+    on: Mapped[date] = mapped_column(Date, index=True)
+    category: Mapped[str] = mapped_column(String(20))
+    note: Mapped[str] = mapped_column(Text, default="")
+    flat_id: Mapped[int | None] = mapped_column(ForeignKey("flats.id"), index=True)
+    cancelled: Mapped[bool] = mapped_column(default=False)
+    flat: Mapped[Flat | None] = relationship()
+
+
+class Loan(Base):
+    """Долг с другим человеком. В доходы и расходы не входит: эти деньги вернутся."""
+    __tablename__ = "loans"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    side: Mapped[str] = mapped_column(String(8))  # lent: должны отцу; borrowed: должен отец
+    person: Mapped[str] = mapped_column(String(200))
+    amount: Mapped[int] = mapped_column(BigInteger)
+    currency: Mapped[str] = mapped_column(String(3))
+    on: Mapped[date] = mapped_column(Date)
+    due: Mapped[date | None] = mapped_column(Date)
+    note: Mapped[str] = mapped_column(Text, default="")
+    cancelled: Mapped[bool] = mapped_column(default=False)
+    returns: Mapped[list["LoanReturn"]] = relationship(order_by="LoanReturn.id")
+
+
+class LoanReturn(Base):
+    __tablename__ = "loan_returns"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    loan_id: Mapped[int] = mapped_column(ForeignKey("loans.id"), index=True)
+    amount: Mapped[int] = mapped_column(BigInteger)
+    on: Mapped[date] = mapped_column(Date)
+    cancelled: Mapped[bool] = mapped_column(default=False)
+
+
+class Reminder(Base):
+    __tablename__ = "reminders"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    text: Mapped[str] = mapped_column(Text)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    repeat: Mapped[str] = mapped_column(String(5), default="none")  # none | week | month | year
+    # Исходное число: после 28 февраля ежемесячное напоминание вернётся на 31 марта
+    day: Mapped[int] = mapped_column(Integer)
+    flat_id: Mapped[int | None] = mapped_column(ForeignKey("flats.id"), index=True)
+    sent: Mapped[bool] = mapped_column(default=False)  # разовое уже пришло, ждём «Сделано»
+    status: Mapped[str] = mapped_column(String(8), default="active")  # active | done | deleted
+    flat: Mapped[Flat | None] = relationship()
+
+
 class Setting(Base):
     __tablename__ = "settings"
     key: Mapped[str] = mapped_column(String(40), primary_key=True)

@@ -55,6 +55,10 @@ T = {
         "d_free": "Свободные квартиры", "d_debt": "Всего вам должны за аренду",
         "expired": "закончился {date}", "till": "до {date}, осталось {days}", "last_day": "сегодня последний день",
         "left_flat": "съехал", "row": "{name}, {flat}", "flat_row": "{flat}",
+        "d_tasks": "Дела", "d_loans": "Долги с людьми", "not_done": "ещё не сделано",
+        "lent_due": "{name} должен вернуть {sum} {date}", "borrowed_due": "Вы должны вернуть: {name}, {sum} {date}",
+        "remind": "<b>{text}</b>", "remind_flat": "<b>{text}</b>\nКвартира: {flat}",
+        "r_done": "Сделано", "r_hour": "Через час", "r_day": "Завтра", "r_ok": "Отмечено.", "r_later": "Напомню {when}.", "r_old": "Это напоминание уже закрыто.",
         "usd": "$", "uzs": "сум",
     },
     "uz": {
@@ -104,6 +108,10 @@ T = {
         "d_free": "Bo‘sh kvartiralar", "d_debt": "Ijara bo‘yicha sizga jami qarz",
         "expired": "{date} kuni tugagan", "till": "{date} gacha, {days} qoldi", "last_day": "bugun oxirgi kun",
         "left_flat": "ko‘chib ketgan", "row": "{name}, {flat}", "flat_row": "{flat}",
+        "d_tasks": "Ishlar", "d_loans": "Odamlar bilan qarzlar", "not_done": "hali bajarilmagan",
+        "lent_due": "{name} qaytarishi kerak: {sum}, {date}", "borrowed_due": "Siz qaytarishingiz kerak: {name}, {sum}, {date}",
+        "remind": "<b>{text}</b>", "remind_flat": "<b>{text}</b>\nKvartira: {flat}",
+        "r_done": "Bajarildi", "r_hour": "Bir soatdan keyin", "r_day": "Ertaga", "r_ok": "Belgilandi.", "r_later": "Eslataman: {when}.", "r_old": "Bu eslatma allaqachon yopilgan.",
         "usd": "$", "uzs": "so‘m",
     },
 }

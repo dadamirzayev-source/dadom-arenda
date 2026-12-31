@@ -7,12 +7,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Ctx, api, makeT, tg } from './lib.js';
 import * as Owner from './owner.jsx';
+import * as Cash from './money.jsx';
 import { Tenant } from './tenant.jsx';
 import { Icon } from './icons.jsx';
 import { Wait } from './ui.jsx';
 
 const TABS = ['home', 'flats', 'money', 'settings'];
-const PAGES = { home: Owner.Home, flats: Owner.Flats, money: Owner.MoneyPage, settings: Owner.Settings, flat: Owner.FlatPage, 'flat-form': Owner.FlatForm, rent: Owner.LeaseForm, lease: Owner.LeaseForm, end: Owner.EndLease, invite: Owner.Invite, claim: Owner.Claim };
+const PAGES = { home: Owner.Home, flats: Owner.Flats, money: Cash.MoneyPage, entry: Cash.EntryForm, 'loan-new': Cash.LoanForm, loan: Cash.LoanPage, reminder: Cash.ReminderForm, settings: Owner.Settings, flat: Owner.FlatPage, 'flat-form': Owner.FlatForm, rent: Owner.LeaseForm, lease: Owner.LeaseForm, end: Owner.EndLease, invite: Owner.Invite, claim: Owner.Claim };
 
 // popover поднимает сообщение над открытым окном, иначе ошибка в окне была бы не видна
 const Toast = ({ text, bad }) => <div popover="manual" ref={(el) => { el?.showPopover?.(); }} className={bad ? 'toast bad' : 'toast'}>{text}</div>;
@@ -47,7 +48,7 @@ function App() {
     setToast(text ? { text, bad, n: Date.now() } : null);
     timer.current = setTimeout(() => setToast(null), bad ? 5000 : 2500);
   }, []);
-  const go = useCallback((page, extra = {}) => { window.scrollTo(0, 0); setStack((s) => (TABS.includes(page) ? [{ page }] : [...s, { page, ...extra }])); }, []);
+  const go = useCallback((page, extra = {}) => { setToast(null); window.scrollTo(0, 0); setStack((s) => (TABS.includes(page) ? [{ page }] : [...s, { page, ...extra }])); }, []);
   const back = useCallback((n = 1) => { window.scrollTo(0, 0); setStack((s) => (s.length > n ? s.slice(0, -n) : [{ page: 'home' }])); }, []);
   const swap = useCallback((page, extra = {}) => { window.scrollTo(0, 0); setStack((s) => [...s.slice(0, -1), { page, ...extra }]); }, []);
 

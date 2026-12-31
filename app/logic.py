@@ -2,7 +2,7 @@
 import re
 from calendar import monthrange
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 # До 10 000 включительно это доллары, больше это сумы
 USD_LIMIT = 10_000
@@ -39,6 +39,25 @@ def dues_until(start: date, pay_day: int, until: date) -> list[date]:
         if d > until:
             return out
         out.append(d)
+
+
+def next_time(at: datetime, repeat: str, day: int, after: datetime) -> datetime:
+    """Следующее срабатывание строго позже after."""
+    while at <= after:
+        if repeat == "week":
+            at += timedelta(days=7)
+        elif repeat == "month":
+            y, m = (at.year + 1, 1) if at.month == 12 else (at.year, at.month + 1)
+            at = datetime.combine(due_on(y, m, day), at.timetz())
+        else:
+            at = datetime.combine(due_on(at.year + 1, at.month, day), at.timetz())
+    return at
+
+
+def month_back(d: date, n: int) -> date:
+    """Первое число месяца, который был n месяцев назад."""
+    k = d.year * 12 + d.month - 1 - n
+    return date(k // 12, k % 12 + 1, 1)
 
 
 @dataclass

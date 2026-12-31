@@ -6,6 +6,8 @@ const P = {
   calendar: <><rect x="4" y="5" width="16" height="16" rx="3" /><path d="M4 10h16M8 3v4M16 3v4" /></>,
   shield: <><path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z" /><path d="M9 12l2.200 2.200 4-4.200" /></>,
   list: <><rect x="5" y="4" width="14" height="17" rx="2.500" /><path d="M9 4V2.800h6V4M9 10h6M9 14h4" /></>,
+  bell: <><path d="M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15z" /><path d="M10 21h4" /></>,
+  back: <path d="M15 5l-7 7 7 7" />,
   next: <path d="M9 5l7 7-7 7" />,
   check: <path d="M6 12.500l4 4 8-9" />,
 };

@@ -43,6 +43,7 @@ const MONTHS = {
   ru: 'января февраля марта апреля мая июня июля августа сентября октября ноября декабря'.split(' '),
   uz: 'yanvar fevral mart aprel may iyun iyul avgust sentabr oktabr noyabr dekabr'.split(' '),
 };
+const NAMES = 'Январь Февраль Март Апрель Май Июнь Июль Август Сентябрь Октябрь Ноябрь Декабрь'.split(' ');
 export const SHORT = {
   ru: 'янв фев мар апр мая июн июл авг сен окт ноя дек'.split(' '),
   uz: 'yan fev mar apr may iyn iyl avg sen okt noy dek'.split(' '),
@@ -52,6 +53,7 @@ export const SHORT = {
 export const parts = (iso) => iso.split('-').map(Number);
 export const daysBetween = (a, b) => Math.round((Date.UTC(...ymd(b)) - Date.UTC(...ymd(a))) / 864e5);
 const ymd = (iso) => { const [y, m, d] = parts(iso); return [y, m - 1, d]; };
+export const addDays = (iso, n) => new Date(Date.UTC(...ymd(iso)) + n * 864e5).toISOString().slice(0, 10);
 export const addYear = (iso) => {
   const [y, m, d] = ymd(iso);
   return new Date(Date.UTC(y + 1, m, d - 1)).toISOString().slice(0, 10);
@@ -59,6 +61,10 @@ export const addYear = (iso) => {
 
 export function makeT(lang, today) {
   const s = lang === 'uz' ? uz : ru;
+  const month = (ym) => {
+    const [y, m] = ym.split('-').map(Number);
+    return lang === 'uz' ? `${y}-yil ${MONTHS.uz[m - 1]}` : `${NAMES[m - 1]} ${y}`;
+  };
   const digits = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
   const money = (n, cur) => `${digits(n)}\u00a0${cur === 'USD' ? '$' : lang === 'uz' ? 'so‘m' : 'сум'}`;
   const date = (iso) => {
@@ -74,7 +80,7 @@ export function makeT(lang, today) {
   };
   const rel = (iso) => { const n = daysBetween(today, iso); return n === 0 ? s.today : n > 0 ? s.inDays(days(n)) : s.ago(days(-n)); };
   const err = (e) => s['e_' + e] || s.e_server;
-  return { ...s, lang, digits, money, date, days, rel, err };
+  return { ...s, lang, month, digits, money, date, days, rel, err };
 }
 
 export const phoneView = (p) => (p.length === 12 && p.startsWith('998')

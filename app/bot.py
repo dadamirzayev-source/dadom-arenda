@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from aiogram import Dispatcher, F, Router
 from aiogram.filters import Command, CommandStart
 from aiogram.types import (CallbackQuery, ErrorEvent, KeyboardButton, Message, ReplyKeyboardMarkup,
@@ -8,9 +10,9 @@ from . import actions, notify
 from .config import config
 from .db import Session
 from .logic import normalize_phone
-from .models import Lease, User
+from .models import Lease, Reminder, User
 from .notify import B, app_button, kb
-from .service import get_user, one_lease, owner_lang
+from .service import get_user, now, one_lease, owner_lang, today
 from .texts import day, money, t
 
 router = Router()
@@ -102,6 +104,34 @@ async def decide(c: CallbackQuery):
         else:
             lease = await one_lease(s, Lease.id == p.lease_id)
             text = t(lang, "claim_done", sum=money(p.amount, lease.currency, lang)) if kind == "ok" else t(lang, "claim_refused")
+        await c.answer()
+        if isinstance(c.message, Message):
+            await c.message.edit_reply_markup(reply_markup=None)
+            await c.message.reply(text)
+
+
+@router.callback_query(F.data.regexp(r"^r_(done|hour|day):\d+$"))
+async def reminder(c: CallbackQuery):
+    if c.from_user.id not in config.staff:
+        return await c.answer()
+    what, rid = c.data.split(":")
+    async with Session() as s:
+        lang = (await person(s, c)).lang
+        r = await s.get(Reminder, int(rid), with_for_update=True)
+        if not r or r.status != "active":
+            text = t(lang, "r_old")
+        elif what == "r_done":
+            if r.repeat == "none":
+                r.status = "done"
+            text = t(lang, "r_ok")
+        else:
+            at = now().replace(second=0, microsecond=0) + (timedelta(hours=1) if what == "r_hour" else timedelta(days=1))
+            if r.repeat == "none":
+                r.at, r.day, r.sent = at, at.day, False
+            else:  # расписание не сдвигаем, добавляем разовое
+                s.add(Reminder(text=r.text, at=at, day=at.day, repeat="none", flat_id=r.flat_id))
+            text = t(lang, "r_later", when=f"{day(at.date(), lang, today())}, {at:%H:%M}")
+        await s.commit()
         await c.answer()
         if isinstance(c.message, Message):
             await c.message.edit_reply_markup(reply_markup=None)

@@ -2,6 +2,7 @@
 в назначенный час, сообщение уйдёт в тот же день, как только он включится."""
 import asyncio
 from datetime import date
+from html import escape
 
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -9,9 +10,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from . import notify
 from .config import config
 from .db import Session
-from .models import Lease, Notice
+from .models import Lease, Notice, Reminder
 from .notify import B, app_button, kb
-from .service import claimed, free_flats, get_settings, leases, now, owner_lang, state, today
+from .logic import next_time
+from .service import (claimed, free_flats, get_settings, leases, loan_left, loans, now, owner_lang, reminders, state,
+                      today)
 from .texts import day, days, money, t
 
 CONTRACT_DAYS = (30, 7, 1)
@@ -73,6 +76,14 @@ async def digest(s: AsyncSession, lang: str, on: dict[str, bool]) -> str:
         return t(lang, "till", date=day(end, lang, d), days=days(left, lang)) if left else t(lang, "last_day")
 
     st = {x.id: state(x) for x in every}
+    tasks = []
+    for r in await reminders(s):
+        at = r.at.astimezone(config.tz)
+        if r.sent or at.date() <= d:
+            place = f", {r.flat.title}" if r.flat else ""
+            tasks.append(escape(r.text + place, quote=False) + (f": {t(lang, 'not_done')}" if r.sent else f", {at:%H:%M}"))
+    owed = [t(lang, x.side + "_due", name=x.person, sum=money(loan_left(x), x.currency, lang), date=day(x.due, lang, d))
+            for x in await loans(s) if x.due and (x.due - d).days <= 3 and loan_left(x)]
     add("claims", "d_claims", [f"{who(x)}: {sum_(x, c.amount)}" for x in active if (c := claimed(x))])
     late = sorted((x for x in every if st[x.id].overdue_days > 0), key=lambda x: -st[x.id].overdue_days)
     add("overdue", "d_overdue", [f"{who(x)}: {sum_(x, st[x.id].debt)}, {days(st[x.id].overdue_days, lang)}"
@@ -86,6 +97,8 @@ async def digest(s: AsyncSession, lang: str, on: dict[str, bool]) -> str:
         (x for x in active if x.end and (x.end - d).days <= 30), key=lambda x: x.end)])
     add("reg", "d_reg", [f"{who(x)}: {until(x.registered_until)}" for x in active
                          if x.registered_until and (x.registered_until - d).days <= 30])
+    add("tasks", "d_tasks", tasks)
+    add("loans", "d_loans", owed)
     calm = not parts
     add("free", "d_free", [t(lang, "flat_row", flat=f.title) for f in await free_flats(s)])
     if on.get("debt", True):
@@ -101,9 +114,25 @@ async def digest(s: AsyncSession, lang: str, on: dict[str, bool]) -> str:
     return text
 
 
+async def remind(s: AsyncSession) -> None:
+    lang = await owner_lang(s)
+    for r in await reminders(s, ~Reminder.sent, Reminder.at <= now()):
+        text = t(lang, "remind_flat", text=r.text, flat=r.flat.title) if r.flat else t(lang, "remind", text=r.text)
+        if not await notify.send(config.owner_id, text, kb(
+                [B(text=t(lang, "r_done"), callback_data=f"r_done:{r.id}")],
+                [B(text=t(lang, "r_hour"), callback_data=f"r_hour:{r.id}"), B(text=t(lang, "r_day"), callback_data=f"r_day:{r.id}")])):
+            continue
+        if r.repeat == "none":
+            r.sent = True
+        else:
+            r.at = next_time(r.at.astimezone(config.tz), r.repeat, r.day, now())
+        await s.commit()
+
+
 async def tick() -> None:
     clock, d = now().strftime("%H:%M"), today()
     async with Session() as s:
+        await remind(s)
         cfg = await get_settings(s)
         key = f"digest:{d}"
         if clock >= cfg["digest_time"] and not await s.get(Notice, key):
