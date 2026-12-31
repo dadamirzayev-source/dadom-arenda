@@ -1,0 +1,137 @@
+"""Все сообщения бота на русском и узбекском."""
+from datetime import date
+from html import escape
+
+MONTHS = {
+    "ru": "января февраля марта апреля мая июня июля августа сентября октября ноября декабря".split(),
+    "uz": "yanvar fevral mart aprel may iyun iyul avgust sentabr oktabr noyabr dekabr".split(),
+}
+
+T = {
+    "ru": {
+        "hello_owner": "Здравствуйте! Здесь ваши квартиры, арендаторы и оплаты. Нажмите кнопку, чтобы открыть.",
+        "hello_tenant": "Здравствуйте! Здесь видно дату оплаты, договор и счета за коммуналку.",
+        "share": "Чтобы найти вашу квартиру, нужен номер телефона. Нажмите кнопку внизу.",
+        "share_btn": "Отправить мой номер",
+        "own_contact": "Нужен именно ваш номер. Нажмите кнопку «Отправить мой номер».",
+        "not_found": "Номер +{phone} не привязан к квартире. Попросите хозяина указать этот номер в договоре, затем нажмите /start.",
+        "linked": "Готово, квартира подключена: <b>{flat}</b>.",
+        "next": "Следующая оплата {date}: <b>{sum}</b>.",
+        "open": "Открыть",
+        "lang_ok": "Язык: русский",
+        "voice": "Напоминания голосом появятся на следующем этапе. Пока откройте приложение.",
+        "unknown": "Нажмите кнопку, чтобы открыть приложение.",
+        "owner_linked": "<b>{name}</b> подключился к боту.\nКвартира: {flat}",
+        "claim": "<b>{name}</b> сообщает об оплате: <b>{sum}</b>\nКвартира: {flat}\nДеньги пришли?",
+        "claim_yes": "Получил всё", "claim_part": "Другая сумма", "claim_no": "Не получил",
+        "claim_done": "Записал: получено {sum}.",
+        "claim_refused": "Отметил: деньги не получены.",
+        "claim_old": "Эта оплата уже обработана.",
+        "claim_sent": "Сообщили хозяину. Он подтвердит, когда получит деньги.",
+        "claim_wait": "Вы уже сообщили об оплате, ждём подтверждения хозяина.",
+        "claim_none": "Сейчас платить не нужно.",
+        "paid": "Оплата получена: <b>{sum}</b>.",
+        "still_debt": "Осталось доплатить <b>{sum}</b>.",
+        "refused": "Хозяин пока не получил оплату {sum}. Свяжитесь с ним, пожалуйста.",
+        "soon": "Через {days} оплата аренды: <b>{sum}</b>, {date}.\nКвартира: {flat}",
+        "today": "Сегодня день оплаты аренды: <b>{sum}</b>.\nКвартира: {flat}",
+        "overdue": "Аренда не оплачена: <b>{sum}</b>. Просрочка {days}.\nКвартира: {flat}",
+        "i_paid": "Я оплатил",
+        "contract": "Договор аренды заканчивается {date}, осталось {days}.\nКвартира: {flat}",
+        "contract_today": "Договор аренды заканчивается сегодня.\nКвартира: {flat}",
+        "ask_renew": "Спросить о продлении",
+        "renew_owner": "<b>{name}</b> хочет продлить договор.\nКвартира: {flat}, договор до {date}",
+        "renew_sent": "Хозяин получил ваш вопрос о продлении.",
+        "renewed": "Договор обновлён.\nКвартира: {flat}\nСрок: {until}\nОплата: {sum} в месяц",
+        "open_ended": "бессрочно",
+        "ended": "Аренда завершена, квартира <b>{flat}</b> отключена от бота. Спасибо!",
+        "msg": "Сообщение от <b>{name}</b>, +{phone}\nКвартира: {flat}\n\n{text}",
+        "broken": "Поломка! Сообщает <b>{name}</b>, +{phone}\nКвартира: {flat}\n\n{text}",
+        "d_title": "<b>Сводка на {date}</b>",
+        "d_calm": "На сегодня всё спокойно: просрочек и срочных дел нет.",
+        "d_claims": "Ждут вашего подтверждения",
+        "d_overdue": "Просрочка", "d_today": "Платят сегодня", "d_soon": "Скоро оплата",
+        "d_contracts": "Заканчивается договор", "d_reg": "Заканчивается регистрация договора",
+        "d_free": "Свободные квартиры", "d_debt": "Всего вам должны за аренду",
+        "expired": "закончился {date}", "till": "до {date}, осталось {days}", "last_day": "сегодня последний день",
+        "left_flat": "съехал", "row": "{name}, {flat}", "flat_row": "{flat}",
+        "usd": "$", "uzs": "сум",
+    },
+    "uz": {
+        "hello_owner": "Assalomu alaykum! Bu yerda kvartiralaringiz, ijarachilar va to‘lovlar. Ochish uchun tugmani bosing.",
+        "hello_tenant": "Assalomu alaykum! Bu yerda to‘lov sanasi, shartnoma va kommunal hisob raqamlari ko‘rinadi.",
+        "share": "Kvartirangizni topish uchun telefon raqamingiz kerak. Pastdagi tugmani bosing.",
+        "share_btn": "Raqamimni yuborish",
+        "own_contact": "Aynan sizning raqamingiz kerak. «Raqamimni yuborish» tugmasini bosing.",
+        "not_found": "+{phone} raqami kvartiraga bog‘lanmagan. Uy egasidan shartnomada shu raqamni ko‘rsatishini so‘rang, keyin /start ni bosing.",
+        "linked": "Tayyor, kvartira ulandi: <b>{flat}</b>.",
+        "next": "Keyingi to‘lov {date}: <b>{sum}</b>.",
+        "open": "Ochish",
+        "lang_ok": "Til: o‘zbekcha",
+        "voice": "Ovozli eslatmalar keyingi bosqichda qo‘shiladi. Hozircha ilovani oching.",
+        "unknown": "Ilovani ochish uchun tugmani bosing.",
+        "owner_linked": "<b>{name}</b> botga ulandi.\nKvartira: {flat}",
+        "claim": "<b>{name}</b> to‘lov qilganini aytdi: <b>{sum}</b>\nKvartira: {flat}\nPul keldimi?",
+        "claim_yes": "Hammasini oldim", "claim_part": "Boshqa summa", "claim_no": "Olmadim",
+        "claim_done": "Yozildi: {sum} olindi.",
+        "claim_refused": "Belgilandi: pul olinmagan.",
+        "claim_old": "Bu to‘lov allaqachon ko‘rib chiqilgan.",
+        "claim_sent": "Uy egasiga xabar berdik. Pulni olgach, tasdiqlaydi.",
+        "claim_wait": "To‘lov haqida xabar bergansiz, uy egasining tasdig‘ini kutyapmiz.",
+        "claim_none": "Hozir to‘lash shart emas.",
+        "paid": "To‘lov qabul qilindi: <b>{sum}</b>.",
+        "still_debt": "Yana <b>{sum}</b> to‘lash kerak.",
+        "refused": "Uy egasi {sum} to‘lovni hali olmagan. Iltimos, u bilan bog‘laning.",
+        "soon": "Ijara to‘loviga {days} qoldi: <b>{sum}</b>, {date}.\nKvartira: {flat}",
+        "today": "Bugun ijara to‘lovi kuni: <b>{sum}</b>.\nKvartira: {flat}",
+        "overdue": "Ijara to‘lanmagan: <b>{sum}</b>. Kechikish: {days}.\nKvartira: {flat}",
+        "i_paid": "Men to‘ladim",
+        "contract": "Ijara shartnomasi {date} kuni tugaydi, {days} qoldi.\nKvartira: {flat}",
+        "contract_today": "Ijara shartnomasi bugun tugaydi.\nKvartira: {flat}",
+        "ask_renew": "Uzaytirishni so‘rash",
+        "renew_owner": "<b>{name}</b> shartnomani uzaytirmoqchi.\nKvartira: {flat}, shartnoma muddati: {date}",
+        "renew_sent": "Uzaytirish haqidagi savolingiz uy egasiga yetkazildi.",
+        "renewed": "Shartnoma yangilandi.\nKvartira: {flat}\nMuddati: {until}\nTo‘lov: oyiga {sum}",
+        "open_ended": "muddatsiz",
+        "ended": "Ijara tugadi, <b>{flat}</b> kvartirasi botdan uzildi. Rahmat!",
+        "msg": "<b>{name}</b> xabar yubordi, +{phone}\nKvartira: {flat}\n\n{text}",
+        "broken": "Nosozlik! <b>{name}</b> xabar berdi, +{phone}\nKvartira: {flat}\n\n{text}",
+        "d_title": "<b>{date} uchun hisobot</b>",
+        "d_calm": "Bugun hammasi joyida: kechikish va shoshilinch ishlar yo‘q.",
+        "d_claims": "Tasdig‘ingizni kutmoqda",
+        "d_overdue": "Kechikkan to‘lovlar", "d_today": "Bugun to‘laydi", "d_soon": "Yaqinda to‘lov",
+        "d_contracts": "Shartnoma tugayapti", "d_reg": "Shartnoma ro‘yxati tugayapti",
+        "d_free": "Bo‘sh kvartiralar", "d_debt": "Ijara bo‘yicha sizga jami qarz",
+        "expired": "{date} kuni tugagan", "till": "{date} gacha, {days} qoldi", "last_day": "bugun oxirgi kun",
+        "left_flat": "ko‘chib ketgan", "row": "{name}, {flat}", "flat_row": "{flat}",
+        "usd": "$", "uzs": "so‘m",
+    },
+}
+
+
+def t(lang: str, key: str, **kw) -> str:
+    """Подставляемые значения экранируются: имя с символом < не сломает сообщение."""
+    text = T.get(lang, T["ru"])[key]
+    return text.format(**{k: escape(str(v), quote=False) for k, v in kw.items()}) if kw else text
+
+
+def money(amount: int, currency: str, lang: str) -> str:
+    return f"{amount:,}".replace(",", "\u00a0") + "\u00a0" + T[lang]["usd" if currency == "USD" else "uzs"]
+
+
+def day(d: date, lang: str, today: date | None = None) -> str:
+    m = MONTHS[lang][d.month - 1]
+    other_year = today is None or d.year != today.year
+    if lang == "uz":
+        return (f"{d.year}-yil " if other_year else "") + f"{d.day}-{m}"
+    return f"{d.day} {m}" + (f" {d.year}" if other_year else "")
+
+
+def days(n: int, lang: str) -> str:
+    if lang == "uz":
+        return f"{n} kun"
+    if n % 10 == 1 and n % 100 != 11:
+        return f"{n} день"
+    if n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14):
+        return f"{n} дня"
+    return f"{n} дней"

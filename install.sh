@@ -1,0 +1,69 @@
+#!/bin/bash
+# Установка и обновление. Повторный запуск безопасен: настройки и данные сохраняются.
+set -uo pipefail
+cd "$(dirname "$0")" || exit 1
+CADDY=${CADDY_DIR:-/etc/caddy}
+PORT=8377
+DOMAIN=arenda.188-227-106-113.sslip.io
+stop() { echo; echo "ОСТАНОВКА: $1"; exit 1; }
+
+if [ ! -f .env ]; then
+  echo "Вставьте токен бота от BotFather и нажмите Enter (на экране он не появится):"
+  read -rs TOKEN; TOKEN=$(printf %s "$TOKEN" | tr -d '[:space:]')
+  [[ $TOKEN =~ ^[0-9]+:[A-Za-z0-9_-]{30,}$ ]] || stop "это не похоже на токен. Запустите ещё раз."
+  # Токен передаётся через ввод, а не в команде: так его не видно в списке процессов
+  ANSWER=$(printf 'url = "https://api.telegram.org/bot%s/getMe"\n' "$TOKEN" | curl -sS -m 20 -K - 2>&1)
+  [[ $ANSWER == *'"ok":true'* ]] || stop "Telegram не принял токен или не отвечает. Проверьте токен."
+  echo "Бот найден: @$(printf %s "$ANSWER" | sed -E 's/.*"username":"([^"]+)".*/\1/')"
+  echo "Введите ваш Telegram ID (только цифры):"
+  read -r ID; ID=$(printf %s "$ID" | tr -d '[:space:]')
+  [[ $ID =~ ^[0-9]{5,15}$ ]] || stop "ID должен состоять из цифр."
+  ss -ltn | grep -q ":$PORT " && stop "порт $PORT занят другим проектом."
+  (umask 077; cat > .env <<ENV
+BOT_TOKEN=$TOKEN
+OWNER_ID=$ID
+ADMIN_ID=$ID
+DOMAIN=$DOMAIN
+DB_PASSWORD=$(openssl rand -hex 24)
+APP_PORT=$PORT
+ENV
+  ) || stop "не удалось записать настройки."
+  echo "Настройки сохранены."
+fi
+PORT=$(sed -n 's/^APP_PORT=//p' .env); DOMAIN=$(sed -n 's/^DOMAIN=//p' .env)
+
+echo "Запускаю программу, это займёт несколько минут..."
+docker compose up -d --build || stop "Docker не смог запустить программу. Пришлите текст выше."
+for _ in $(seq 45); do
+  curl -fsS -m 3 "http://127.0.0.1:$PORT/health" >/dev/null 2>&1 && READY=1 && break
+  sleep 2
+done
+if [ -z "${READY:-}" ]; then
+  docker compose logs --tail 25 app
+  stop "программа не отвечает. Пришлите текст выше."
+fi
+echo "Программа работает."
+
+if ! grep -q "arenda.caddy" "$CADDY/Caddyfile"; then
+  BACKUP="$CADDY/Caddyfile.before-arenda"
+  cp -p "$CADDY/Caddyfile" "$BACKUP" || stop "не удалось сделать копию настроек Caddy."
+  printf '%s {\n\tencode gzip\n\treverse_proxy 127.0.0.1:%s\n}\n' "$DOMAIN" "$PORT" > "$CADDY/arenda.caddy"
+  printf '\nimport %s/arenda.caddy\n' "$CADDY" >> "$CADDY/Caddyfile"
+  if ! caddy validate --config "$CADDY/Caddyfile" --adapter caddyfile >/tmp/arenda-caddy.log 2>&1 || ! systemctl reload caddy; then
+    cp -p "$BACKUP" "$CADDY/Caddyfile"; rm -f "$CADDY/arenda.caddy"
+    tail -5 /tmp/arenda-caddy.log
+    stop "Caddy не принял новый адрес. Прежние настройки возвращены, другие сайты не затронуты."
+  fi
+  echo "Адрес добавлен, прежние настройки Caddy: $BACKUP"
+fi
+
+echo "Жду сертификат..."
+for _ in $(seq 30); do
+  if curl -fsS -m 5 "https://$DOMAIN/health" >/dev/null 2>&1; then
+    echo; echo "ГОТОВО: https://$DOMAIN"
+    echo "Откройте бота в Telegram и отправьте /start"
+    exit 0
+  fi
+  sleep 3
+done
+stop "программа работает, но адрес https://$DOMAIN пока не открывается. Подождите 5 минут и запустите ещё раз."

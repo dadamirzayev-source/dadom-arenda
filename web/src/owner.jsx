@@ -1,0 +1,414 @@
+import { useState } from 'react';
+import { KINDS, SHORT, addYear, api, copy, daysBetween, num, parts, phoneView, sendMeters, tg, useApp, useLoad } from './lib.js';
+import { Act, Area, Ask, Check, CopyRow, Input, MeterFields, Meters, Money, Pick, Row, Sheet, Wait } from './ui.jsx';
+import { HOUSES, House } from './house.jsx';
+
+const Sums = ({ v, empty }) => {
+  const { t } = useApp();
+  const list = [v.UZS && t.money(v.UZS, 'UZS'), v.USD && t.money(v.USD, 'USD')].filter(Boolean);
+  return list.length ? list.map((s) => <span key={s} style={{ display: 'block' }}>{s}</span>) : empty;
+};
+
+export const Back = () => {
+  const { t, back } = useApp();
+  return <button type="button" className="quiet" style={{ alignSelf: 'flex-start', padding: 0 }} onClick={() => back()}>‹ {t.back}</button>;
+};
+const Top = ({ title, sub }) => <header className="top"><div><Back /><h1>{title}</h1>{sub && <small>{sub}</small>}</div></header>;
+
+/* Список дел собирается из договоров: сначала то, что требует ответа */
+function todo(leases, t, today) {
+  const out = [];
+  for (const x of leases) {
+    const at = (kind, date, what, note, red) => out.push({ key: kind + x.id, kind, date, what, note, red, x });
+    if (x.claim) at('claim', x.claim.paid_on, t.claims(x.tenant_name), `${x.flat}, ${t.money(x.claim.amount, x.currency)}`);
+    else if (x.debt) at('debt', x.overdue_since, x.overdue_days ? t.late(x.tenant_name) : t.pays(x.tenant_name), `${t.money(x.debt, x.currency)}, ${x.overdue_days ? t.overdue(t.days(x.overdue_days)) : t.today}`, x.overdue_days > 0);
+    if (x.status !== 'active') continue;
+    if (!x.debt && x.next_due && daysBetween(today, x.next_due) <= 14) at('next', x.next_due, t.pays(x.tenant_name), `${t.money(x.next_amount, x.currency)}, ${t.rel(x.next_due)}`);
+    if (x.end && daysBetween(today, x.end) <= 30) at('end', x.end, x.end < today ? t.expired : t.ends, `${x.flat}, ${t.rel(x.end)}`, x.end < today);
+    if (x.registered_until && daysBetween(today, x.registered_until) <= 30) at('reg', x.registered_until, t.regEnds, `${x.flat}, ${t.rel(x.registered_until)}`, x.registered_until < today);
+  }
+  return out.sort((a, b) => (b.kind === 'claim') - (a.kind === 'claim') || a.date.localeCompare(b.date));
+}
+
+export function Home() {
+  const { t, me, go } = useApp();
+  const { data, error, reload } = useLoad('/home');
+  if (!data) return <Wait {...{ error, reload }} />;
+  const active = data.leases.filter((x) => x.status === 'active');
+  const total = active.length + data.free.length;
+  if (!total && !data.leases.length) {
+    return <div className="empty"><House /><h1>{t.firstFlat}</h1><p>{t.firstFlatText}</p><button type="button" className="main" onClick={() => go('flat-form')}>{t.addFlat}</button></div>;
+  }
+  const list = todo(data.leases, t, me.today);
+  const short = (iso) => `${parts(iso)[2]} ${SHORT[t.lang][parts(iso)[1] - 1]}`;
+  return (
+    <>
+      <header className="hero">
+        <p>{t.monthly}</p>
+        <h1 className="big">{data.monthly.UZS || !data.monthly.USD ? t.money(data.monthly.UZS, 'UZS') : ''}{data.monthly.USD ? <em>{data.monthly.UZS ? '+ ' : ''}{t.money(data.monthly.USD, 'USD')}</em> : null}</h1>
+        <p>{t.rented(active.length, total)}</p>
+      </header>
+      <div className="windows">
+        {active.map((x) => (
+          <button type="button" key={x.id} onClick={() => go('flat', { id: x.flat_id })}><House n={x.icon} /><span>{x.flat.split(',')[0]}</span>
+            {x.overdue_days ? <b className="late">{t.debt}</b> : <b>{x.debt ? t.today : x.next_due ? short(x.next_due) : ''}</b>}</button>
+        ))}
+        {data.free.map((f) => <button type="button" key={'f' + f.id} onClick={() => go('flat', { id: f.id })}><House n={f.icon} on={false} /><span>{f.title.split(',')[0]}</span><b>{t.free}</b></button>)}
+      </div>
+      <div className="pair">
+        <button type="button" onClick={() => go('money')}><small>{t.owe}</small><b className={data.debt.UZS || data.debt.USD ? 'red' : 'blue'}><Sums v={data.debt} empty={t.noDebts} /></b></button>
+        <div><small>{t.deposits}</small><b><Sums v={data.deposits} empty={t.no} /></b></div>
+      </div>
+      <div className="pad"><section><h2>{t.next}</h2>
+        {!list.length && <p style={{ color: 'var(--soft)' }}>{t.nothing}</p>}
+        {list.map((i) => (
+          <button type="button" className="todo" key={i.key} onClick={() => (i.kind === 'claim' ? go('claim', { id: i.x.claim.id }) : go('flat', { id: i.x.flat_id }))}>
+            <time dateTime={i.date}><b>{parts(i.date)[2]}</b>{SHORT[t.lang][parts(i.date)[1] - 1]}</time>
+            <span><strong>{i.what}</strong><small className={i.red ? 'red' : ''}>{i.note}</small></span>
+          </button>
+        ))}
+      </section></div>
+    </>
+  );
+}
+
+export function Flats() {
+  const { t, go } = useApp();
+  const { data, error, reload } = useLoad('/flats');
+  return (
+    <>
+      <header className="top"><h1>{t.flats}</h1><button type="button" className="soft" onClick={() => go('flat-form')}>{t.add}</button></header>
+      {!data ? <Wait {...{ error, reload }} /> : (
+        <div style={{ padding: '0 20px' }}>
+          {!data.length && <div className="empty"><p>{t.firstFlat}</p></div>}
+          {data.map((f) => {
+            const x = f.lease;
+            return (
+              <button type="button" className="card" key={f.id} onClick={() => go('flat', { id: f.id })}>
+                <House n={f.icon} on={!!x} />
+                <div><strong>{f.title}</strong>
+                  {x ? (
+                    <><span>{x.tenant_name}</span><small>{x.end ? `${t.until}: ${t.date(x.end)}` : t.openEnded}</small>
+                      <span className="ends"><span>{t.money(x.price, x.currency)}</span>{x.overdue_days ? <span className="red">{t.debt}</span> : x.next_due && <span className="blue">{t.date(x.next_due)}</span>}</span></>
+                  ) : <span className="red" style={{ fontWeight: 600 }}>{t.free}</span>}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </>
+  );
+}
+
+export function FlatForm({ flat }) {
+  const { t, back, swap, say } = useApp();
+  const [f, set] = useState(flat || { title: '', address: '', cadastre: '', note: '', accounts: {}, icon: null });
+  const [bad, setBad] = useState(false);
+  const [ask, setAsk] = useState(false);
+  const put = (k) => (v) => set({ ...f, [k]: v });
+  const save = async () => {
+    if (!f.title.trim()) { setBad(true); say(t.e_required, true); return; }
+    const { title, address, cadastre, note, accounts, icon } = f;
+    const r = await api(flat ? `/flats/${flat.id}` : '/flats', { method: flat ? 'PUT' : 'POST', body: { title, address, cadastre, note, accounts, icon } });
+    if (flat) back(); else swap('flat', { id: r.id });
+  };
+  return (
+    <>
+      <Top title={flat ? t.editFlat : t.newFlat} />
+      <div className="pad">
+        <Input label={t.flatTitle} hint={t.flatTitleHint} error={bad && !f.title.trim()} value={f.title} set={put('title')} maxLength={120} />
+        <div className="field"><label>{t.icon}</label>
+          <div className="houses" role="group" aria-label={t.icon}>{Array.from({ length: HOUSES }, (_, i) => <button type="button" key={i} aria-pressed={f.icon === i} aria-label={`${t.icon} ${i + 1}`} onClick={() => put('icon')(i)}><House n={i} /></button>)}</div>
+          {f.icon === null && <small>{t.iconHint}</small>}</div>
+        <Input label={t.address} value={f.address} set={put('address')} maxLength={300} />
+        <Input label={t.cadastre} value={f.cadastre} set={put('cadastre')} maxLength={60} />
+        <section style={{ display: 'grid', gap: 14 }}><h2>{t.accounts}</h2>
+          {KINDS.map((k) => <Input key={k} label={t[k]} value={f.accounts[k]} maxLength={60} set={(v) => set({ ...f, accounts: { ...f.accounts, [k]: v } })} />)}
+        </section>
+        <Area label={t.note} hint={t.noteOwner} value={f.note} set={put('note')} />
+        {flat && !flat.lease && <button type="button" className="quiet red" onClick={() => setAsk(true)}>{t.hideFlat}</button>}
+      </div>
+      <div className="foot"><Act run={save}>{t.save}</Act></div>
+      {ask && <Ask text={t.hideFlatAsk} yes={t.hideFlat} close={() => setAsk(false)} run={async () => { await api(`/flats/${flat.id}`, { method: 'DELETE' }); back(2); }} />}
+    </>
+  );
+}
+
+export function FlatPage({ id }) {
+  const { t, go, say } = useApp();
+  const { data: f, error, reload } = useLoad(`/flats/${id}`);
+  const [sheet, setSheet] = useState(null);
+  const [draft, setDraft] = useState({});
+  if (!f) return <><header className="top"><Back /></header><Wait {...{ error, reload }} /></>;
+  const x = f.lease;
+  const done = () => { setSheet(null); reload(); };
+  const accounts = KINDS.filter((k) => f.accounts[k]);
+  const stages = x ? [['in', t.metersIn], ['out', t.metersOut]].map(([s, name]) => [s, name, x.meters.filter((m) => m.stage === s)]) : [];
+  return (
+    <>
+      <header className="hero"><button type="button" className="quiet" style={{ color: '#dbe3ff', padding: 0 }} onClick={() => go('flats')}>‹ {t.flats}</button><div className="named"><House n={f.icon} on={!!x} /><div><h1>{f.title}</h1>{f.address && <p>{f.address}</p>}</div></div></header>
+      {x && (
+        <div className="tenant">
+          <div className="who"><div><strong>{x.tenant_name}</strong>{phoneView(x.tenant_phone)}<br />{x.connected ? t.connected : t.notConnected}</div>
+            {x.connected ? <a className="main dark" href={`tel:+${x.tenant_phone}`}>{t.call}</a> : <button type="button" className="main dark" onClick={() => go('invite', { id, name: x.tenant_name })}>{t.invite}</button>}</div>
+          <dl>
+            <div><dt>{t.rentOn(x.pay_day)}</dt><dd>{t.money(x.price, x.currency)}</dd></div>
+            <div><dt>{t.depositYou}</dt><dd>{x.deposit ? t.money(x.deposit, x.currency) : t.no}</dd></div>
+            <div><dt>{t.until}</dt><dd>{x.end ? t.date(x.end) : t.openEnded}</dd></div>
+            <div><dt>{t.debt}</dt><dd className={x.debt ? 'red' : ''}>{x.debt ? t.money(x.debt, x.currency) : t.no}</dd></div>
+            {x.next_due && <div style={{ gridColumn: '1 / -1' }}><dt>{t.nextPay}</dt><dd>{t.date(x.next_due)}, {t.money(x.next_amount, x.currency)}</dd></div>}
+          </dl>
+          <div className="reg">{x.registered ? `✓ ${t.regYes(x.registered_until && t.date(x.registered_until))}` : t.regNo}</div>
+        </div>
+      )}
+      <div className="pad">
+        {x?.claim && <button type="button" className="tip" style={{ textAlign: 'left' }} onClick={() => go('claim', { id: x.claim.id })}><b>{t.claims(x.tenant_name)}</b><br />{t.money(x.claim.amount, x.currency)}</button>}
+        {!x && <button type="button" className="main" onClick={() => go('rent', { flat: f })}>{t.rent}</button>}
+        {(f.cadastre || accounts.length > 0) && <section><h2>{t.accounts}</h2>{f.cadastre && <CopyRow k={t.cadastre} v={f.cadastre} />}{accounts.map((k) => <CopyRow key={k} k={t[k]} v={f.accounts[k]} />)}{x && <small>{t.tenantSees}</small>}</section>}
+        {x && (
+          <section><h2>{t.meters}</h2>
+            {!x.meters.length && <p style={{ color: 'var(--soft)' }}>{t.noMeters}</p>}
+            {stages.map(([s, name, list]) => list.length > 0 && <div key={s}><small>{name}</small><Meters list={list} remove={(m) => setSheet({ del: m })} /></div>)}
+            <button type="button" className="soft" style={{ width: '100%', marginTop: 12 }} onClick={() => { setDraft({}); setSheet('meters'); }}>{t.addMeters}</button>
+          </section>
+        )}
+        {x?.note && <section><h2>{t.note}</h2><p style={{ whiteSpace: 'pre-line' }}>{x.note}</p></section>}
+        {f.note && <section><h2>{t.note}</h2><p style={{ whiteSpace: 'pre-line' }}>{f.note}</p></section>}
+        {x && (
+          <section><h2>{t.payments}</h2>
+            {!x.payments.some((p) => p.status === 'confirmed') && <p style={{ color: 'var(--soft)' }}>{t.noPayments}</p>}
+            {x.payments.filter((p) => p.status === 'confirmed').map((p) => <div className="row" key={p.id}><span>{t.date(p.paid_on)}</span><b>{t.money(p.amount, x.currency)}</b><button type="button" className="quiet small" onClick={() => setSheet({ undo: p })}>{t.undo}</button></div>)}
+          </section>
+        )}
+        {f.history.length > 0 && (
+          <section><h2>{t.history}</h2>{f.history.map((h) => (
+            <details key={h.id}><summary>{h.tenant_name}, {t.date(h.start)} – {t.date(h.ended_on)}</summary>
+              <Row k={t.phone} v={phoneView(h.tenant_phone)} /><Row k={t.price} v={t.money(h.price, h.currency)} />
+              {h.debt > 0 && <Row k={t.debt} v={<span className="red">{t.money(h.debt, h.currency)}</span>} />}
+              {h.debt > 0 && <button type="button" className="soft" style={{ width: '100%', marginTop: 8 }} onClick={() => setSheet({ pay: h })}>{t.received}</button>}
+              <Meters list={h.meters} />
+              {h.payments.filter((p) => p.status === 'confirmed').map((p) => <Row key={p.id} k={`${t.date(p.paid_on)}${p.source === 'deposit' ? `, ${t.fromDeposit}` : ''}`} v={t.money(p.amount, h.currency)} />)}
+              {h.note && <p>{h.note}</p>}
+            </details>
+          ))}</section>
+        )}
+        <button type="button" className="quiet" onClick={() => go('flat-form', { flat: f })}>{t.editFlat}</button>
+      </div>
+      {x && (
+        <div className="foot">
+          <div className="two" style={{ gridTemplateColumns: '1.5fr 1fr' }}><button type="button" className="main" onClick={() => setSheet({ pay: x })}>{t.received}</button><button type="button" className="line" onClick={() => go('lease', { flat: f, lease: x })}>{t.contract}</button></div>
+          <button type="button" className="quiet red" onClick={() => go('end', { lease: x })}>{t.finish}</button>
+        </div>
+      )}
+      {sheet?.pay && <PaySheet x={sheet.pay} close={() => setSheet(null)} done={done} />}
+      {sheet?.undo && <Ask text={t.undoAsk} yes={t.undo} close={() => setSheet(null)} run={async () => { await api(`/payments/${sheet.undo.id}`, { method: 'DELETE' }); done(); }} />}
+      {sheet?.del && <Ask text={`${t[sheet.del.kind]}: ${sheet.del.value || t.photo}`} yes={t.delete} close={() => setSheet(null)} run={async () => { await api(`/meters/${sheet.del.id}`, { method: 'DELETE' }); done(); }} />}
+      {sheet === 'meters' && <Sheet title={t.addMeters} close={() => setSheet(null)}><small>{t.metersHint}</small><MeterFields draft={draft} set={setDraft} /><Act run={async () => { const n = await sendMeters(x.id, 'in', draft); if (n) { setDraft(n); reload(); say(t.e_photo_bad, true); } else done(); }}>{t.save}</Act></Sheet>}
+    </>
+  );
+}
+
+function PaySheet({ x, close, done }) {
+  const { t, me, say } = useApp();
+  const [amount, setAmount] = useState(x.debt || x.next_amount || x.price);
+  const [when, setWhen] = useState(me.today);
+  return (
+    <Sheet title={t.received} close={close}>
+      <p>{x.tenant_name}</p>
+      <Money label={`${t.howMuch}, ${x.currency === 'USD' ? '$' : t.som}`} hint={t.partHint} value={amount} set={setAmount} />
+      <Input label={t.when} type="date" max={me.today} value={when} set={setWhen} />
+      <Act disabled={!amount || !when} run={async () => { await api(`/leases/${x.id}/payments`, { method: 'POST', body: { amount, paid_on: when } }); say(t.saved); done(); }}>{t.record}</Act>
+    </Sheet>
+  );
+}
+
+export function LeaseForm({ flat, lease }) {
+  const { t, me, say, swap, back } = useApp();
+  const [f, set] = useState(() => (lease ? { ...lease, tenant_phone: phoneView(lease.tenant_phone) } : {
+    tenant_name: '', tenant_phone: '+998 ', start: me.today, end: addYear(me.today), pay_day: parts(me.today)[2], price: '', deposit: '', registered: false, registered_until: '', note: '',
+  }));
+  const [open, setOpen] = useState(lease ? !lease.end : false);
+  const [manual, setManual] = useState(null);
+  const [meters, setMeters] = useState({});
+  const [bad, setBad] = useState(false);
+  const put = (k) => (v) => set((o) => ({ ...o, [k]: v }));
+  const cur = lease ? lease.currency : manual || ((f.price || 0) <= 10000 ? 'USD' : 'UZS');
+  const unit = cur === 'USD' ? '$' : t.som;
+  const digits = String(f.tenant_phone).replace(/\D/g, '');
+  const day = num(f.pay_day);
+  const wrong = { name: !f.tenant_name.trim(), phone: digits.length < 9 || digits.length === 10 || digits.length > 15, price: !f.price, day: day < 1 || day > 31, end: !open && (!f.end || f.end < f.start), start: !f.start };
+  const save = async () => {
+    if (Object.values(wrong).some(Boolean)) { setBad(true); say(wrong.end && f.end ? t.e_dates : t.e_required, true); setTimeout(() => document.querySelector('.bad input')?.scrollIntoView({ block: 'center' })); return; }
+    const body = { tenant_name: f.tenant_name, tenant_phone: digits, start: f.start, end: open ? null : f.end, pay_day: day, price: f.price, deposit: f.deposit || 0, registered: f.registered, registered_until: (f.registered && f.registered_until) || null, note: f.note };
+    if (lease) { await api(`/leases/${lease.id}`, { method: 'PATCH', body }); say(t.saved); back(); return; }
+    const r = await api(`/flats/${flat.id}/lease`, { method: 'POST', body: { ...body, currency: cur } });
+    const failed = await sendMeters(r.id, 'in', meters);
+    if (failed) say(t.metersFailed, true);
+    swap('invite', { id: flat.id, name: r.tenant_name, fresh: true });
+  };
+  return (
+    <>
+      <Top title={lease ? t.editLease : t.rent} sub={flat.title} />
+      <div className="pad">
+        {lease && <p className="tip">{t.editLeaseHint}</p>}
+        <Input label={t.name} error={bad && wrong.name} value={f.tenant_name} set={put('tenant_name')} maxLength={200} />
+        <Input label={t.phone} hint={lease && digits !== lease.tenant_phone ? t.phoneWarn : t.phoneHint} error={bad && wrong.phone} type="tel" value={f.tenant_phone} set={put('tenant_phone')} />
+        <div className="field"><label>{t.term}</label><Pick label={t.term} value={open} set={setOpen} options={[[false, t.fixed], [true, t.open]]} /></div>
+        <div className={lease || open ? '' : 'two'}>
+          {!lease && <Input label={t.start} type="date" error={bad && wrong.start} value={f.start} set={(v) => set((o) => ({ ...o, start: v, end: v && o.end === (o.start && addYear(o.start)) ? addYear(v) : o.end, pay_day: v && num(o.pay_day) === parts(o.start || v)[2] ? parts(v)[2] : o.pay_day }))} />}
+          {!open && <Input label={t.end} type="date" error={bad && wrong.end} min={f.start} value={f.end} set={put('end')} />}
+        </div>
+        <div className="two" style={{ gridTemplateColumns: '1.5fr 1fr' }}>
+          <Money label={lease ? `${t.price}, ${unit}` : t.price} error={bad && wrong.price} value={f.price} set={(v) => { put('price')(v); setManual(null); }} />
+          <Input label={t.payDay} error={bad && wrong.day} inputMode="numeric" maxLength={2} value={f.pay_day} set={put('pay_day')} />
+        </div>
+        {!lease && <div className="field"><Pick label={t.price} value={cur} set={setManual} options={[['USD', t.usd], ['UZS', t.uzs]]} /><small>{t.curHint}</small></div>}
+        <Money label={`${t.deposit}, ${unit}`} value={f.deposit} set={put('deposit')} />
+        <div className="box"><Check value={f.registered} set={(v) => set((o) => ({ ...o, registered: v, registered_until: v && !o.registered_until && !open ? o.end : o.registered_until }))}>{t.registered}</Check>
+          {f.registered && <Input label={t.regUntil} type="date" value={f.registered_until} set={put('registered_until')} />}</div>
+        {!lease && <section><h2>{t.meters}</h2><small>{t.metersHint}</small><MeterFields draft={meters} set={setMeters} /></section>}
+        <Area label={t.note} hint={t.noteOwner} value={f.note} set={put('note')} />
+      </div>
+      <div className="foot"><Act run={save}>{lease ? t.save : t.doRent}</Act></div>
+    </>
+  );
+}
+
+export function Invite({ id, name, fresh }) {
+  const { t, me, say, back, swap } = useApp();
+  const url = `https://t.me/${me.bot}?start=1`;
+  const share = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(t.shareText)}`;
+  return (
+    <>
+      <Top title={fresh ? t.done : t.invite} />
+      <div className="pad"><p>{t.sendLink(name)}</p><div className="link">{url}</div>
+        <button type="button" className="main" onClick={() => (tg?.openTelegramLink ? tg.openTelegramLink(share) : window.open(share))}>{t.send}</button>
+        <button type="button" className="soft" onClick={() => copy(url).then(() => say(t.copied))}>{t.copyLink}</button>
+        {fresh && <button type="button" className="quiet" onClick={() => swap('flat', { id })}>{t.toFlat}</button>}
+        {!fresh && <button type="button" className="quiet" onClick={() => back()}>{t.toFlat}</button>}</div>
+    </>
+  );
+}
+
+export function EndLease({ lease: x }) {
+  const { t, go, say } = useApp();
+  const [back_, setBack] = useState(x.deposit);
+  const [meters, setMeters] = useState({});
+  const keep = x.deposit - (back_ || 0);
+  const unit = x.currency === 'USD' ? '$' : t.som;
+  const run = async () => {
+    if (keep < 0) { say(t.e_too_much, true); return; }
+    const failed = await sendMeters(x.id, 'out', meters);
+    if (failed) { setMeters(failed); say(t.e_photo_bad, true); return; }
+    await api(`/leases/${x.id}/end`, { method: 'POST', body: { returned: back_ || 0 } });
+    go('flats');
+  };
+  return (
+    <>
+      <Top title={t.finishTitle} sub={`${x.flat}, ${x.tenant_name}`} />
+      <div className="pad">
+        {x.debt > 0 && <Row k={t.debtNow} v={<span className="red">{t.money(x.debt, x.currency)}</span>} />}
+        {x.deposit > 0 && <div className="tenant" style={{ borderRadius: 14 }}><div>{t.depositYou}: <b>{t.money(x.deposit, x.currency)}</b></div><Money label={`${t.depReturn}, ${unit}`} error={keep < 0} value={back_} set={setBack} />{keep > 0 && <div>{t.withheld}: <b>{t.money(keep, x.currency)}</b>{x.debt > 0 && <><br />{t.withheldHint}</>}</div>}</div>}
+        <section><h2>{t.metersOut}</h2><small>{t.metersHint}</small><MeterFields draft={meters} set={setMeters} /></section>
+        <div className="tip"><b>{t.whatHappens}</b><ul>{[t.h1, t.h2, t.h3, t.h4].map((s) => <li key={s}>{s}</li>)}</ul></div>
+      </div>
+      <div className="foot"><Act className="danger" run={run}>{t.finishBtn}</Act></div>
+    </>
+  );
+}
+
+export function MoneyPage() {
+  const { t, go } = useApp();
+  const [tab, setTab] = useState('debt');
+  return (
+    <>
+      <header className="top"><h1>{t.cash}</h1></header>
+      <div className="pad"><Pick label={t.cash} value={tab} set={setTab} options={[['debt', t.debtors], ['all', t.allPays]]} />{tab === 'debt' ? <Debtors go={go} /> : <Payments go={go} />}</div>
+    </>
+  );
+}
+
+function Debtors({ go }) {
+  const { t } = useApp();
+  const { data, error, reload } = useLoad('/home');
+  if (!data) return <Wait {...{ error, reload }} />;
+  const list = data.leases.filter((x) => x.debt).sort((a, b) => b.overdue_days - a.overdue_days);
+  if (!list.length) return <div className="empty"><h2>{t.noDebts}</h2></div>;
+  return (
+    <>
+      <div><small>{t.owe}</small><div className="big red"><Sums v={data.debt} /></div></div>
+      <div>{list.map((x) => (
+        <button type="button" className="todo" style={{ gridTemplateColumns: 'minmax(0, 1fr) auto' }} key={x.id} onClick={() => go('flat', { id: x.flat_id })}>
+          <span><strong>{x.tenant_name}</strong><small>{x.flat}{x.status === 'ended' ? `, ${t.left}` : ''}</small><br /><small className={x.overdue_days ? 'red' : ''}>{x.overdue_days ? t.overdue(t.days(x.overdue_days)) : t.today}</small></span><b>{t.money(x.debt, x.currency)}</b>
+        </button>
+      ))}</div>
+    </>
+  );
+}
+
+function Payments({ go }) {
+  const { t } = useApp();
+  const { data, error, reload } = useLoad('/payments');
+  if (!data) return <Wait {...{ error, reload }} />;
+  if (!data.length) return <div className="empty"><h2>{t.noPayments}</h2></div>;
+  const wait = data.filter((p) => p.status === 'claimed');
+  const row = (p) => (
+    <button type="button" className="todo" style={{ gridTemplateColumns: 'minmax(0, 1fr) auto' }} key={p.id} onClick={() => (p.status === 'claimed' ? go('claim', { id: p.id }) : go('flat', { id: p.flat_id }))}>
+      <span><strong>{p.tenant_name}</strong><small>{t.date(p.paid_on)}, {p.flat}{p.source === 'deposit' ? `, ${t.fromDeposit}` : ''}</small></span><b className="blue">{t.money(p.amount, p.currency)}</b>
+    </button>
+  );
+  return <>{wait.length > 0 && <section className="tip"><h2>{t.confirmWait}</h2>{wait.map(row)}</section>}<div>{data.filter((p) => p.status !== 'claimed').map(row)}</div></>;
+}
+
+export function Claim({ id }) {
+  const { data, error, reload } = useLoad('/payments');
+  const { t } = useApp();
+  if (!data) return <><Top title={t.claimTitle} /><Wait {...{ error, reload }} /></>;
+  const p = data.find((i) => i.id === Number(id) && i.status === 'claimed');
+  return <><Top title={t.claimTitle} />{p ? <ClaimForm p={p} /> : <div className="empty"><p>{t.claimGone}</p></div>}</>;
+}
+
+function ClaimForm({ p }) {
+  const { t, back, say } = useApp();
+  const [amount, setAmount] = useState(p.amount);
+  const send = (what, body) => async () => { await api(`/payments/${p.id}/${what}`, { method: 'POST', body }); say(t.saved); back(); };
+  return (
+    <div className="pad">
+      <div className="tenant" style={{ borderRadius: 14 }}><div><b>{p.tenant_name}</b> {t.claimSays}</div><div className="big">{t.money(p.amount, p.currency)}</div><div>{p.flat}, {t.date(p.paid_on)}</div></div>
+      <Money label={`${t.howMuch}, ${p.currency === 'USD' ? '$' : t.som}`} hint={t.partHint} value={amount} set={setAmount} />
+      <Act disabled={!amount} run={send('confirm', { amount })}>{t.gotAll}{amount ? ` ${t.money(amount, p.currency)}` : ''}</Act>
+      <Act className="line" run={send('reject')}>{t.notGot}</Act>
+    </div>
+  );
+}
+
+export function Lang() {
+  const { t, me, setMe, say } = useApp();
+  return <Pick label={t.language} value={me.lang} options={[['uz', 'O‘zbekcha'], ['ru', 'Русский']]} set={(lang) => api('/me', { method: 'PATCH', body: { lang } }).then(setMe, (e) => say(t.err(e.message), true))} />;
+}
+
+export function Settings() {
+  const { t } = useApp();
+  const { data, error, reload } = useLoad('/settings');
+  return <><header className="top"><h1>{t.settings}</h1></header><div className="pad"><section><h2>{t.language}</h2><Lang /></section>{data ? <SettingsForm data={data} /> : <Wait {...{ error, reload }} />}</div></>;
+}
+
+function SettingsForm({ data }) {
+  const { t, say } = useApp();
+  const [f, set] = useState({ ...data, phone: data.phone ? phoneView(data.phone) : '+998 ' });
+  const save = async () => {
+    const phone = f.phone.replace(/\D/g, '');
+    await api('/settings', { method: 'PUT', body: { ...f, phone: phone.length < 9 ? '' : phone } });
+    say(t.saved);
+  };
+  return (
+    <>
+      <section style={{ display: 'grid', gap: 14 }}><h2>{t.digest}</h2><Input type="time" label={t.digestTime} value={f.digest_time} set={(v) => set({ ...f, digest_time: v })} />
+        <div><small>{t.sectionsTitle}</small>{Object.keys(f.sections).map((k) => <Check key={k} value={f.sections[k]} set={(v) => set({ ...f, sections: { ...f.sections, [k]: v } })}>{t['s_' + k]}</Check>)}</div></section>
+      <Input type="time" label={t.tenantTime} value={f.tenant_time} set={(v) => set({ ...f, tenant_time: v })} />
+      <Input type="tel" label={t.myPhone} value={f.phone} set={(v) => set({ ...f, phone: v })} />
+      <Act disabled={!f.digest_time || !f.tenant_time} run={save}>{t.save}</Act>
+    </>
+  );
+}

@@ -1,0 +1,128 @@
+"""Ежедневные сообщения. Проверка идёт раз в минуту; если сервер был выключен
+в назначенный час, сообщение уйдёт в тот же день, как только он включится."""
+import asyncio
+from datetime import date
+
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from . import notify
+from .config import config
+from .db import Session
+from .models import Lease, Notice
+from .notify import B, app_button, kb
+from .service import claimed, free_flats, get_settings, leases, now, owner_lang, state, today
+from .texts import day, days, money, t
+
+CONTRACT_DAYS = (30, 7, 1)
+
+
+async def once(s: AsyncSession, key: str, tg_id: int, text: str, markup=None) -> None:
+    if await s.get(Notice, key):
+        return
+    if await notify.send(tg_id, text, markup):
+        await s.execute(insert(Notice).values(key=key).on_conflict_do_nothing())
+        await s.commit()
+        await asyncio.sleep(0.05)  # Telegram ограничивает частоту сообщений
+
+
+def tenant_messages(x: Lease, d: date):
+    """Что сегодня нужно написать арендатору: (ключ, текст, кнопка)."""
+    u, b = x.tenant, state(x)
+    def sum_(n): return money(n, x.currency, u.lang)
+    flat = x.flat.title
+    pay = kb([B(text=t(u.lang, "i_paid"), callback_data=f"claim:{x.id}")], [app_button(u.lang)])
+    if not claimed(x):
+        if b.overdue_days > 0:
+            yield "overdue", t(u.lang, "overdue", sum=sum_(b.debt), days=days(b.overdue_days, u.lang), flat=flat), pay
+        elif b.debt:
+            yield "today", t(u.lang, "today", sum=sum_(b.debt), flat=flat), pay
+        elif b.next_due and (b.next_due - d).days == u.remind_days:
+            yield "soon", t(u.lang, "soon", days=days(u.remind_days, u.lang), sum=sum_(b.next_amount),
+                            date=day(b.next_due, u.lang, d), flat=flat), None
+    if x.end:
+        left = (x.end - d).days
+        ask = kb([B(text=t(u.lang, "ask_renew"), callback_data=f"renew:{x.id}")])
+        if left in CONTRACT_DAYS:
+            yield "contract", t(u.lang, "contract", date=day(x.end, u.lang, d), days=days(left, u.lang), flat=flat), ask
+        elif left == 0:
+            yield "contract", t(u.lang, "contract_today", flat=flat), ask
+
+
+async def digest(s: AsyncSession, lang: str, on: dict[str, bool]) -> str:
+    """Сводка отцу. on: какие разделы он включил."""
+    d = today()
+    every = await leases(s)
+    active = [x for x in every if x.status == "active"]
+    parts: list[tuple[str, list[str]]] = []
+
+    def add(key: str, title: str, rows: list[str]):
+        if on.get(key, True) and rows:
+            parts.append((t(lang, title), rows))
+
+    def who(x: Lease) -> str:
+        return t(lang, "row", name=x.tenant_name, flat=x.flat.title)
+
+    def sum_(x: Lease, n: int) -> str:
+        return f"<b>{money(n, x.currency, lang)}</b>"
+
+    def until(end: date) -> str:
+        left = (end - d).days
+        if left < 0:
+            return t(lang, "expired", date=day(end, lang, d))
+        return t(lang, "till", date=day(end, lang, d), days=days(left, lang)) if left else t(lang, "last_day")
+
+    st = {x.id: state(x) for x in every}
+    add("claims", "d_claims", [f"{who(x)}: {sum_(x, c.amount)}" for x in active if (c := claimed(x))])
+    late = sorted((x for x in every if st[x.id].overdue_days > 0), key=lambda x: -st[x.id].overdue_days)
+    add("overdue", "d_overdue", [f"{who(x)}: {sum_(x, st[x.id].debt)}, {days(st[x.id].overdue_days, lang)}"
+                                 + ("" if x.status == "active" else f" ({t(lang, 'left_flat')})") for x in late])
+    add("today", "d_today", [f"{who(x)}: {sum_(x, st[x.id].debt)}" for x in active
+                             if st[x.id].debt and not st[x.id].overdue_days])
+    soon = sorted((x for x in active if st[x.id].next_due and (st[x.id].next_due - d).days <= 3),
+                  key=lambda x: st[x.id].next_due)
+    add("soon", "d_soon", [f"{day(st[x.id].next_due, lang, d)}, {who(x)}: {sum_(x, st[x.id].next_amount)}" for x in soon])
+    add("contracts", "d_contracts", [f"{who(x)}: {until(x.end)}" for x in sorted(
+        (x for x in active if x.end and (x.end - d).days <= 30), key=lambda x: x.end)])
+    add("reg", "d_reg", [f"{who(x)}: {until(x.registered_until)}" for x in active
+                         if x.registered_until and (x.registered_until - d).days <= 30])
+    calm = not parts
+    add("free", "d_free", [t(lang, "flat_row", flat=f.title) for f in await free_flats(s)])
+    if on.get("debt", True):
+        total = {c: sum(st[x.id].debt for x in every if x.currency == c) for c in ("UZS", "USD")}
+        rows = [f"<b>{money(n, c, lang)}</b>" for c, n in total.items() if n]
+        add("debt", "d_debt", [" + ".join(rows)] if rows else [])
+
+    head = t(lang, "d_title", date=day(d, lang, d)) + ("\n\n" + t(lang, "d_calm") if calm else "")
+    text = "\n\n".join([head] + [title + ":\n" + "\n".join("• " + r for r in rows) for title, rows in parts])
+    # Telegram не принимает больше 4096 знаков; режем по строке, чтобы не порвать разметку
+    while len(text) > 4000:
+        text = text.rsplit("\n", 1)[0]
+    return text
+
+
+async def tick() -> None:
+    clock, d = now().strftime("%H:%M"), today()
+    async with Session() as s:
+        cfg = await get_settings(s)
+        key = f"digest:{d}"
+        if clock >= cfg["digest_time"] and not await s.get(Notice, key):
+            lang = await owner_lang(s)
+            text = await digest(s, lang, cfg["sections"])
+            await s.commit()
+            await once(s, key, config.owner_id, text, kb([app_button(lang)]))
+        if clock >= cfg["tenant_time"]:
+            for x in await leases(s, Lease.status == "active", Lease.tenant_id.is_not(None)):
+                for kind, text, markup in tenant_messages(x, d):
+                    await once(s, f"{kind}:{x.id}:{d}", x.tenant.tg_id, text, markup)
+            await s.commit()
+
+
+async def loop() -> None:
+    while True:
+        try:
+            await tick()
+        except Exception as e:  # цикл обязан жить дальше
+            notify.log.exception("Ошибка напоминаний")
+            await notify.alert(f"напоминания: {type(e).__name__}: {e}")
+        await asyncio.sleep(60)

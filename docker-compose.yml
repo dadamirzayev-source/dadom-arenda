@@ -1,0 +1,53 @@
+name: arenda
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    mem_limit: 384m
+    environment:
+      POSTGRES_USER: arenda
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Заполните DB_PASSWORD в файле .env}
+      POSTGRES_DB: arenda
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U arenda"]
+      interval: 5s
+      retries: 12
+
+  app:
+    build: .
+    restart: unless-stopped
+    mem_limit: 384m
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      BOT_TOKEN: ${BOT_TOKEN:?Заполните BOT_TOKEN в файле .env}
+      OWNER_ID: ${OWNER_ID:?Заполните OWNER_ID в файле .env}
+      ADMIN_ID: ${ADMIN_ID:?Заполните ADMIN_ID в файле .env}
+      APP_URL: https://${DOMAIN:?Заполните DOMAIN в файле .env}
+      DATABASE_URL: postgresql+asyncpg://arenda:${DB_PASSWORD}@db:5432/arenda
+    volumes: ["photos:/data"]
+    # Порт виден только самому серверу, снаружи доступ идёт через HTTPS
+    ports: ["127.0.0.1:${APP_PORT:-8091}:8000"]
+    logging:
+      options: { max-size: "10m", max-file: "5" }
+
+  # Копия базы и фото раз в сутки, хранится 14 дней
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    mem_limit: 192m
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      PGPASSWORD: ${DB_PASSWORD}
+    volumes:
+      - "photos:/photos:ro"
+      - "./backups:/backups"
+      - "./deploy/backup.sh:/backup.sh:ro"
+    entrypoint: ["sh", "/backup.sh"]
+
+volumes:
+  db:
+  photos:

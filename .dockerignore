@@ -1,0 +1,7 @@
+.env
+.git
+backups
+web/node_modules
+web/src
+**/__pycache__
+tests
