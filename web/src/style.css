@@ -182,3 +182,8 @@ select { width: 100%; min-height: 52px; padding: 0 14px; border: 1px solid #8a96
 [data-size="3"] nav button { font-size: 11px; } [data-size="3"] nav { margin-left: 4px; margin-right: 4px; }
 :is([data-size="2"], [data-size="3"]) .row:has(> button) > span { flex-basis: 100%; }
 [data-size="3"] .top > h1 { font-size: 23px; } [data-size="3"] .top > .soft { padding: 8px 12px; }
+
+/* Подписи полей и строк чёрные и жирные при любом размере букв */
+.field label, .row > span, .sdh, .check { color: #000; font-weight: 700 !important; } .field label { font-size: 17px; }
+.row > span small, .field small, .pad small { color: #27325a; font-weight: 600; }
+input:not([type=checkbox]):not([type=file]), textarea, select { border: 2px solid #56628a; color: #000; font-weight: 600; }
