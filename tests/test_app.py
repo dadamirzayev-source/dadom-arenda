@@ -249,3 +249,11 @@ async def test_flat_photo(api):
 async def test_sdh_account(api):
     f = await api(OWNER, "POST", "/flats", 201, json={"title": "А", "accounts": {"sdh": "777", "hot_water": "5"}})
     assert f["accounts"] == {"sdh": "777", "hot_water": "5"}
+
+
+async def test_text_size(api):
+    assert (await api(OWNER, "GET", "/me"))["text_size"] == 2  # отцу сразу крупно
+    assert (await api(ADMIN, "GET", "/me"))["text_size"] == 1
+    assert (await api(OWNER, "PATCH", "/me", json={"text_size": 3}))["text_size"] == 3
+    assert (await api(OWNER, "PATCH", "/me", json={"lang": "uz"}))["text_size"] == 3
+    await api(OWNER, "PATCH", "/me", 422, json={"text_size": 9})

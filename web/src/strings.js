@@ -1,4 +1,5 @@
 export const ru = {
+  textSize: 'Размер букв', sizes: ['Обычный', 'Крупный', 'Очень крупный'],
   toHome: 'Поставьте значок на экран', toHomeWhy: 'Сначала сделайте это, потом войдите уже через значок.', toHome1: 'Откройте эту страницу в Safari.', toHome2: 'Нажмите «Поделиться», это квадрат со стрелкой вверх.', toHome3: 'Выберите «На экран „Домой“», затем «Добавить».', iphoneText: 'Для iPhone и компьютера: скопируйте адрес и откройте его в Safari или другом браузере. Код для входа пришлёт бот по команде /app.', iphoneCopy: 'Скопировать адрес',
   login: 'Вход', login1: 'Откройте вашего бота в Telegram.', login2: 'Отправьте ему /app, он пришлёт код.', login3: 'Введите этот код здесь.', code: 'Код из бота', enter: 'Войти', browser: 'Браузер', e_code: 'Код не подошёл. Попросите у бота новый.', e_many: 'Слишком много попыток. Подождите 10 минут.', e_out: 'Нужно войти заново: возьмите код у бота.',
   phoneApp: 'Приложение на телефон', phoneAppText: 'Тот же экран, но с отдельным значком, без Telegram. Для телефонов Android.', phoneGet: 'Прислать в чат с ботом', phoneGetWeb: 'Прислать в Telegram', phoneSent: 'Отправлено, посмотрите чат с ботом', lock: 'Спрашивать отпечаток или PIN при входе', thisPhone: 'это устройство', seen: (d) => `открывали ${d}`, turnOff: 'Отключить', leave: 'Выйти',
@@ -41,6 +42,7 @@ export const ru = {
 };
 
 export const uz = {
+  textSize: 'Harflar o‘lchami', sizes: ['Oddiy', 'Katta', 'Juda katta'],
   toHome: 'Belgini ekranga qo‘ying', toHomeWhy: 'Avval shuni qiling, keyin belgi orqali kiring.', toHome1: 'Bu sahifani Safari’da oching.', toHome2: '«Поделиться» (Share) tugmasini bosing, bu yuqoriga strelkali kvadrat.', toHome3: '«На экран „Домой“» (Add to Home Screen), keyin «Добавить» (Add) ni tanlang.', iphoneText: 'iPhone va kompyuter uchun: manzildan nusxa oling va Safari yoki boshqa brauzerda oching. Kirish kodini bot /app buyrug‘i bilan yuboradi.', iphoneCopy: 'Manzildan nusxa olish',
   login: 'Kirish', login1: 'Telegramda botingizni oching.', login2: 'Unga /app yuboring, u kod jo‘natadi.', login3: 'Shu kodni bu yerga kiriting.', code: 'Botdan kelgan kod', enter: 'Kirish', browser: 'Brauzer', e_code: 'Kod mos kelmadi. Botdan yangisini oling.', e_many: 'Urinishlar juda ko‘p. 10 daqiqa kuting.', e_out: 'Qayta kirish kerak: botdan kod oling.',
   phoneApp: 'Telefon uchun ilova', phoneAppText: 'Xuddi shu ekran, lekin alohida belgisi bor, Telegramsiz ochiladi. Android telefonlar uchun.', phoneGet: 'Bot chatiga yuborish', phoneGetWeb: 'Telegramga yuborish', phoneSent: 'Yuborildi, bot chatiga qarang', lock: 'Kirishda barmoq izi yoki PIN so‘ralsin', thisPhone: 'shu qurilma', seen: (d) => `ochilgan: ${d}`, turnOff: 'Uzish', leave: 'Chiqish',

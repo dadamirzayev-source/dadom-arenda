@@ -409,7 +409,21 @@ export function Lang() {
 export function Settings() {
   const { t } = useApp();
   const { data, error, reload } = useLoad('/settings');
-  return <><header className="top"><h1>{t.settings}</h1></header><div className="pad"><section><h2>{t.language}</h2><Lang /></section>{data ? <><SettingsForm data={data} /><Phones /></> : <Wait {...{ error, reload }} />}</div></>;
+  return <><header className="top"><h1>{t.settings}</h1></header><div className="pad"><section><h2>{t.language}</h2><Lang /></section><TextSize />{data ? <><SettingsForm data={data} /><Phones /></> : <Wait {...{ error, reload }} />}</div></>;
+}
+
+function TextSize() {
+  const { t, me, setMe, say } = useApp();
+  // Меняется сразу, чтобы было видно результат; если не сохранилось, возвращается
+  const pick = async (text_size) => {
+    setMe({ ...me, text_size });
+    try { setMe(await api('/me', { method: 'PATCH', body: { text_size } })); } catch (e) { setMe(me); say(t.err(e.message), true); }
+  };
+  return (
+    <section><h2>{t.textSize}</h2>
+      <div className="chips sizes">{[1, 2, 3].map((n) => <button type="button" key={n} aria-pressed={me.text_size === n} onClick={() => pick(n)}><i aria-hidden="true">А</i>{t.sizes[n - 1]}</button>)}</div>
+    </section>
+  );
 }
 
 function SettingsForm({ data }) {

@@ -35,6 +35,7 @@ Time = Annotated[str, StringConstraints(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
 class MeIn(BaseModel):
     lang: Literal["ru", "uz"] | None = None
     remind_days: Literal[1, 3, 5] | None = None
+    text_size: Literal[1, 2, 3] | None = None
 
 
 class FlatIn(BaseModel):
@@ -182,6 +183,7 @@ async def need_flat(s, flat_id: int) -> Flat:
 
 async def me_out(w: Who, s) -> dict:
     return dict(staff=w.staff, name=w.user.name, lang=w.user.lang, remind_days=w.user.remind_days, today=today(),
+                text_size=w.user.text_size or (2 if w.user.tg_id == config.owner_id else 1),
                 ai=w.staff and bool(config.ai_key), bot=await notify.username(), phone_known=bool(w.user.phone))
 
 
@@ -196,6 +198,8 @@ async def me_edit(body: MeIn, w: Me, s: S):
         w.user.lang = body.lang
     if body.remind_days:
         w.user.remind_days = body.remind_days
+    if body.text_size:
+        w.user.text_size = body.text_size
     s.add(w.user)
     await s.commit()
     return await me_out(w, s)

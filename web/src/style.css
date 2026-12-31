@@ -157,3 +157,28 @@ select { width: 100%; min-height: 52px; padding: 0 14px; border: 1px solid #8a96
 .login .brand { padding-bottom: 170px; } .login h1 { font-size: 28px; } .login .panel { display: grid; gap: 16px; padding: 20px 18px; } .login ol { margin: 0; padding-left: 24px; display: grid; gap: 8px; }
 .login input { font-size: 28px !important; font-weight: 700 !important; letter-spacing: .08em; text-align: center; min-height: 64px !important; }
 .sdh { font-weight: 700; color: var(--ink); }
+
+/* Крупные и жирные буквы. zoom увеличивает и кнопки: по ним легче попасть */
+.sizes { display: grid; grid-template-columns: 1fr; } .sizes button { display: flex; align-items: center; gap: 14px; text-align: left; } .sizes i { font-style: normal; font-weight: 700; width: 30px; text-align: center; font-size: 17px; }
+.sizes :nth-child(2) i { font-size: 22px; } .sizes :nth-child(3) i { font-size: 28px; }
+[data-size="2"], [data-size="3"] { --soft: #27325a; --line: #b9c9ea; }
+[data-size="2"] .app { zoom: 1.14; } [data-size="3"] .app { zoom: 1.28; }
+:is([data-size="2"], [data-size="3"]) :is(body, input, textarea, select, small, button, .badge) { font-weight: 600 !important; }
+:is([data-size="2"], [data-size="3"]) :is(h1, h2, b, strong, .main, .danger, .big, [aria-pressed=true], [aria-current]) { font-weight: 700 !important; }
+:is([data-size="2"], [data-size="3"]) small { font-size: 16px; }
+:is([data-size="2"], [data-size="3"]) input::placeholder { font-weight: 500; color: #56628a; }
+/* Крупным буквам нужно место: пары встают друг под друга, строки переносятся целиком */
+:is([data-size="2"], [data-size="3"]) {
+  & .row { flex-wrap: wrap; gap: 2px 10px; padding: 8px 0; } & .row > span { flex: 1 1 auto; } & .row > b { margin-left: auto; } & .row > .check, & .row > div { flex: 1 1 auto; }
+  & .twin, & .tenant dl, & .netcard dl { grid-template-columns: 1fr; } & .twin > * { grid-template-columns: 46px minmax(0, 1fr); } & .twin b { font-size: 21px; }
+  & .headsum { flex-wrap: wrap; gap: 0 12px; } & .headsum b { margin-left: auto; }
+  & .tenant .who { flex-wrap: wrap; } & .tenant .who > div { flex: 1 1 100%; } & .tenant .who > .main { flex: 1 1 auto; }
+  & nav { gap: 0; padding: 5px 3px; } & nav button { font-size: 12px; letter-spacing: -.02em; }
+  & .top h1 { font-size: 27px; } & .big { font-size: 28px; } & .income h1 { font-size: 23px; white-space: nowrap; } & .income .tile { display: none; } & .skyline { opacity: .35; }
+  & .named h1 { font-size: 22px; } & .monthbar { font-size: 18px; } & .badge { padding: 4px 10px; } & .pair, & .none { grid-template-columns: 1fr; }
+  & .card { grid-template-columns: 74px minmax(0, 1fr); } & .many .home { grid-template-columns: 70px minmax(0, 1fr) 20px; gap: 10px; }
+  & .two { grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); } & .bars em { font-size: 11px; }
+}
+[data-size="3"] nav button { font-size: 11px; } [data-size="3"] nav { margin-left: 4px; margin-right: 4px; }
+:is([data-size="2"], [data-size="3"]) .row:has(> button) > span { flex-basis: 100%; }
+[data-size="3"] .top > h1 { font-size: 23px; } [data-size="3"] .top > .soft { padding: 8px 12px; }

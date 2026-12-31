@@ -48,6 +48,7 @@ function App() {
     return () => document.removeEventListener('visibilitychange', seen);
   }, [failed]);
   useEffect(() => { document.documentElement.lang = t.lang; }, [t.lang]);
+  useEffect(() => { document.documentElement.dataset.size = me?.text_size || 1; }, [me?.text_size]);
 
   const say = useCallback((text, bad = false) => {
     clearTimeout(timer.current);

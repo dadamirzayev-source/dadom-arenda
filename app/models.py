@@ -19,6 +19,8 @@ class User(Base):
     phone: Mapped[str | None] = mapped_column(String(20), index=True)
     lang: Mapped[str] = mapped_column(String(2), default="ru")
     remind_days: Mapped[int] = mapped_column(Integer, default=3)
+    # 1 обычный, 2 крупный, 3 очень крупный. Не выбран: отцу крупный, остальным обычный
+    text_size: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
