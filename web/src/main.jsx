@@ -8,6 +8,7 @@ import { createRoot } from 'react-dom/client';
 import { Ctx, api, inTg, keep, makeT, signedIn, tg } from './lib.js';
 import { Login } from './login.jsx';
 import { refresh } from './cabinets.jsx';
+import { hasUpdate } from './update.jsx';
 import * as Owner from './owner.jsx';
 import { Assistant } from './assistant.jsx';
 import * as Cash from './money.jsx';
@@ -33,6 +34,7 @@ function App() {
   const [error, setError] = useState(null);
   const [stack, setStack] = useState(first);
   const [toast, setToast] = useState(null);
+  const [news, setNews] = useState(false); // есть обновление: точка на «Настройках»
   const timer = useRef();
   const [inside, setInside] = useState(signedIn);
   const [phoneLang, setLang] = useState((tg?.initDataUnsafe?.user?.language_code || navigator.language).startsWith('uz') ? 'uz' : 'ru');
@@ -83,7 +85,9 @@ function App() {
     };
   }, [stack, back, go]);
 
-  const ctx = { t, me, setMe, say, go, back, swap, leave };
+  useEffect(() => { if (me?.staff) api('/update').then((d) => setNews(hasUpdate(d)), () => {}); }, [me?.staff]);
+
+  const ctx = { setNews, t, me, setMe, say, go, back, swap, leave };
   const at = stack[stack.length - 1];
   const Page = PAGES[at.page];
   return (
@@ -93,7 +97,7 @@ function App() {
           <>
             <main key={stack.length + at.page + (at.id || '')}><Page {...at} /></main>
             {TABS.includes(at.page) && (
-              <nav>{TABS.map((k) => <button type="button" key={k} aria-current={k === at.page ? 'page' : undefined} onClick={() => go(k)}><Icon k={k} s={28} />{k === 'money' ? t.cash : t[k]}</button>)}</nav>
+              <nav>{TABS.map((k) => <button type="button" key={k} aria-current={k === at.page ? 'page' : undefined} onClick={() => go(k)}><Icon k={k} s={28} />{k === 'settings' && news && <i className="dot" role="img" aria-label={t.updNew} />}{k === 'money' ? t.cash : t[k]}</button>)}</nav>
             )}
           </>
         )}

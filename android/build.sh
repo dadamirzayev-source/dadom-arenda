@@ -22,4 +22,5 @@ export KEY_PASS
 apksigner sign --ks "$KEY" --ks-pass env:KEY_PASS --min-sdk-version 24 --v1-signing-enabled false --out "$W/arenda.apk" "$W/aligned.apk"
 apksigner verify --min-sdk-version 24 "$W/arenda.apk"
 mv "$W/arenda.apk" ../app/arenda.apk
+echo $CODE > ../app/apk_version.txt   # по нему приложение узнаёт о новом файле
 echo "Готово: app/arenda.apk"

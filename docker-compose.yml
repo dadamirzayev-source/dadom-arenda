@@ -31,7 +31,11 @@ services:
       AI_MODEL: ${AI_MODEL:-}
       AI_DAILY_LIMIT: ${AI_DAILY_LIMIT:-100}
       DATABASE_URL: postgresql+asyncpg://arenda:${DB_PASSWORD}@db:5432/arenda
-    volumes: ["photos:/data"]
+    volumes:
+      - "photos:/data"
+      # Кнопка «Обновить»: в in программа оставляет сигнал, out пишет только сервер
+      - "./control/in:/control/in"
+      - "./control/out:/control/out:ro"
     # Порт виден только самому серверу, снаружи доступ идёт через HTTPS
     ports: ["127.0.0.1:${APP_PORT:-8091}:8000"]
     logging:

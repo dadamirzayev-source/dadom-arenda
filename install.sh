@@ -53,6 +53,9 @@ if ! grep -q '^VAULT_KEY=.' .env; then
 fi
 PORT=$(sed -n 's/^APP_PORT=//p' .env); DOMAIN=$(sed -n 's/^DOMAIN=//p' .env)
 
+# Кнопка «Обновить» в приложении: программа оставляет файл, служба сервера запускает update.sh
+mkdir -p control/in control/out && chown 1000 control/in && chmod 755 control/out || stop "не удалось создать папку control."
+
 echo "Запускаю программу, это займёт несколько минут..."
 docker compose up -d --build || stop "Docker не смог запустить программу. Пришлите текст выше."
 for _ in $(seq 45); do
@@ -64,6 +67,29 @@ if [ -z "${READY:-}" ]; then
   stop "программа не отвечает. Пришлите текст выше."
 fi
 echo "Программа работает."
+git rev-parse HEAD > control/out/version 2>/dev/null
+
+UNITS=${UNIT_DIR:-/etc/systemd/system}
+cat > "$UNITS/arenda-update.service" <<UNIT
+[Unit]
+Description=Dadom Arenda: обновление по кнопке
+[Service]
+Type=oneshot
+Environment=HOME=/root
+ExecStart=/bin/bash $PWD/update.sh
+StandardOutput=append:/var/log/arenda-update.log
+StandardError=append:/var/log/arenda-update.log
+TimeoutStartSec=1800
+UNIT
+cat > "$UNITS/arenda-update.path" <<UNIT
+[Unit]
+Description=Dadom Arenda: ждёт кнопку «Обновить»
+[Path]
+PathExists=$PWD/control/in/request
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl daemon-reload && systemctl enable --now arenda-update.path >/dev/null 2>&1 || echo "Кнопка «Обновить» не включилась, обновляйте командой bash install.sh"
 
 if ! grep -q "arenda.caddy" "$CADDY/Caddyfile"; then
   BACKUP="$CADDY/Caddyfile.before-arenda"

@@ -6,6 +6,7 @@ import { Calm, Icon, Logo, Skyline } from './icons.jsx';
 import building from './img/building.webp';
 import { Phones } from './login.jsx';
 import { Bills } from './cabinets.jsx';
+import { Update } from './update.jsx';
 import { Document, DocumentDraft, sendDocument } from './document.jsx';
 
 export const Sums = ({ v, empty }) => {
@@ -317,8 +318,8 @@ export function LeaseForm({ flat, lease }) {
     const r = await api(`/flats/${flat.id}/lease`, { method: 'POST', body });
     const failed = await sendMeters(r.id, 'in', meters);
     const sent = await sendDocument(r.id, doc);
-    if (r.tenant_phone) swap('invite', { id: flat.id, name: r.tenant_name, fresh: true });
-    else { swap('flat', { id: flat.id }); if (!failed && sent) say(t.saved); }
+    swap('flat', { id: flat.id }); // ссылку арендатору отправляют потом, если захотят
+    if (!failed && sent) say(t.nowRented);
     if (!sent) say(t.docFailed, true);
     if (failed) say(t.metersFailed, true);
   };
@@ -351,18 +352,17 @@ export function LeaseForm({ flat, lease }) {
   );
 }
 
-export function Invite({ id, name, fresh }) {
-  const { t, me, say, back, swap } = useApp();
+export function Invite({ name }) {
+  const { t, me, say, back } = useApp();
   const url = `https://t.me/${me.bot}?start=1`;
   const share = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(t.shareText)}`;
   return (
     <>
-      <Top title={fresh ? t.done : t.invite} />
+      <Top title={t.invite} />
       <div className="pad"><p>{t.sendLink(name)}</p><div className="link">{url}</div>
         <button type="button" className="main" onClick={() => openTg(share)}>{t.send}</button>
         <button type="button" className="soft" onClick={() => copy(url).then(() => say(t.copied))}>{t.copyLink}</button>
-        {fresh && <button type="button" className="quiet" onClick={() => swap('flat', { id })}>{t.toFlat}</button>}
-        {!fresh && <button type="button" className="quiet" onClick={() => back()}>{t.toFlat}</button>}</div>
+        <button type="button" className="quiet" onClick={() => back()}>{t.toFlat}</button></div>
     </>
   );
 }
@@ -424,7 +424,7 @@ export function Lang() {
 export function Settings() {
   const { t } = useApp();
   const { data, error, reload } = useLoad('/settings');
-  return <><header className="top"><h1>{t.settings}</h1></header><div className="pad"><section><h2>{t.language}</h2><Lang /></section><TextSize />{data ? <><SettingsForm data={data} /><Phones /></> : <Wait {...{ error, reload }} />}</div></>;
+  return <><header className="top"><h1>{t.settings}</h1></header><div className="pad"><Update /><section><h2>{t.language}</h2><Lang /></section><TextSize />{data ? <><SettingsForm data={data} /><Phones /></> : <Wait {...{ error, reload }} />}</div></>;
 }
 
 function TextSize() {

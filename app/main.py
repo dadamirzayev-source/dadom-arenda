@@ -20,6 +20,7 @@ from .cabinets import cabinet_api
 from .config import config
 from .devices import device_api
 from .notebook import book_api
+from .update import update_api
 from .db import Session
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -58,6 +59,7 @@ app.include_router(ai_api)
 app.include_router(device_api)
 app.include_router(book_api)
 app.include_router(cabinet_api)
+app.include_router(update_api)
 
 
 @app.exception_handler(Exception)
