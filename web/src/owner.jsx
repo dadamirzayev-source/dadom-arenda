@@ -5,6 +5,7 @@ import { FlatPic, House } from './house.jsx';
 import { Calm, Icon, Logo, Skyline } from './icons.jsx';
 import building from './img/building.webp';
 import { Phones } from './login.jsx';
+import { Bills } from './cabinets.jsx';
 
 export const Sums = ({ v, empty }) => {
   const { t } = useApp();
@@ -215,6 +216,7 @@ export function FlatPage({ id }) {
         {x?.claim && <button type="button" className="tip" style={{ textAlign: 'left' }} onClick={() => go('claim', { id: x.claim.id })}><b>{t.claims(x.tenant_name)}</b><br />{t.money(x.claim.amount, x.currency)}</button>}
         {!x && <button type="button" className="main" onClick={() => go('rent', { flat: f })}>{t.rent}</button>}
         {(f.cadastre || accounts.length > 0) && <section><h2>{t.accounts}</h2>{f.cadastre && <CopyRow k={t.cadastre} v={f.cadastre} />}{accounts.map((k) => <CopyRow key={k} k={t[k]} v={f.accounts[k]} />)}{x && <small>{t.tenantSees}</small>}</section>}
+        <Bills f={f} reload={reload} />
         {x && (
           <section><h2>{t.meters}</h2>
             {!x.meters.length && <p style={{ color: 'var(--soft)' }}>{t.noMeters}</p>}

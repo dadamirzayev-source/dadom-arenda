@@ -36,6 +36,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 import java.io.ByteArrayInputStream;
+import org.json.JSONObject;
 
 /** Оболочка: показывает те же экраны, что и мини-приложение. Экраны обновляются на сервере, без нового APK. */
 public class Main extends Activity {
@@ -43,6 +44,7 @@ public class Main extends Activity {
     private static final long LOCK_AFTER = 60_000; // короткий выход, например к камере, не запирает
 
     private WebView web;
+    private Reader reader;
     private View offline;
     private SharedPreferences saved;
     private ValueCallback<Uri[]> photo;
@@ -59,6 +61,11 @@ public class Main extends Activity {
         FrameLayout root = new FrameLayout(this);
         web = new WebView(this);
         offline = offlineView();
+        reader = new Reader(root, new Reader.Done() {
+            @Override public void result(String id, String text) {
+                web.evaluateJavascript("window.arendaRead && window.arendaRead(" + JSONObject.quote(id) + "," + JSONObject.quote(text) + ")", null);
+            }
+        });
         root.addView(web);
         root.addView(offline);
         setContentView(root);
@@ -80,7 +87,7 @@ public class Main extends Activity {
         s.setAllowContentAccess(true); // выбранные фото приходят как content://
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setTextZoom(Math.min(s.getTextZoom(), 115)); // самый крупный шрифт телефона не разъезжается по экрану
-        s.setUserAgentString(s.getUserAgentString() + " ArendaApp/1");
+        s.setUserAgentString(s.getUserAgentString() + " ArendaApp/2");
         web.addJavascriptInterface(new Bridge(), "Arenda");
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, String url) {
@@ -317,6 +324,7 @@ public class Main extends Activity {
     }
 
     @Override protected void onDestroy() {
+        reader.finish("");
         web.destroy();
         super.onDestroy();
     }
@@ -326,6 +334,13 @@ public class Main extends Activity {
         @JavascriptInterface public String device() {
             String brand = Build.MANUFACTURER.isEmpty() ? "" : Build.MANUFACTURER.substring(0, 1).toUpperCase() + Build.MANUFACTURER.substring(1);
             return Build.MODEL.toLowerCase().startsWith(brand.toLowerCase()) ? Build.MODEL : brand + " " + Build.MODEL;
+        }
+
+        /** Прочитать баланс на официальном сайте поставщика. Ответ придёт в window.arendaRead. */
+        @JavascriptInterface public void read(final String id, final String url, final String script) {
+            runOnUiThread(new Runnable() {
+                @Override public void run() { if (!isDestroyed()) reader.start(id, url, script); }
+            });
         }
 
         @JavascriptInterface public boolean canLock() { return guard().isKeyguardSecure(); }

@@ -35,6 +35,8 @@ class Flat(Base):
     accounts: Mapped[dict[str, str]] = mapped_column(JSON, default=dict)
     icon: Mapped[int] = mapped_column(Integer, default=0)  # не используется: домик у всех одинаковый
     photo: Mapped[str | None] = mapped_column(String(80))
+    # Последний баланс коммуналки: {"electricity": {"amount": -85000, "at": "2027-01-02T20:15+05:00"}}, минус это долг
+    balances: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default="{}")
     archived: Mapped[bool] = mapped_column(default=False)
     leases: Mapped[list["Lease"]] = relationship(back_populates="flat", order_by="Lease.id.desc()")
 
@@ -200,6 +202,18 @@ class LoginCode(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
     code: Mapped[str] = mapped_column(String(64), unique=True)
     until: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class Cabinet(Base):
+    """Вход в личный кабинет поставщика. Пароль зашифрован ключом, которого в базе нет."""
+    __tablename__ = "cabinets"
+    flat_id: Mapped[int] = mapped_column(ForeignKey("flats.id"), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(20), primary_key=True)
+    login: Mapped[str] = mapped_column(String(100))
+    secret: Mapped[str] = mapped_column(Text)
+    state: Mapped[str] = mapped_column(String(10), default="new")  # new, ok, retry, login, account
+    info: Mapped[str] = mapped_column(String(160), default="")
+    tried_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Setting(Base):

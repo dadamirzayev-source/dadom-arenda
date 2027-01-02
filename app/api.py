@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -14,7 +14,7 @@ from .auth import Who, staff, who
 from .config import config
 from .db import get_session
 from .logic import guess_currency, normalize_phone
-from .models import Entry, Flat, Lease, Meter, Payment, Reminder, User
+from .models import Cabinet, Entry, Flat, Lease, Meter, Payment, Reminder, User
 from .service import (add_charges, claimed, free_flats, get_settings, leases, loan_left, loans, log, one_lease,
                       owner_lang, paid, reminders, save_settings, state, to_pay, today)
 from .views import entries, entry_out, loan_out, reminder_out
@@ -143,7 +143,7 @@ def lease_out(x: Lease, full: bool = False) -> dict:
 
 
 def flat_out(f: Flat) -> dict:
-    return dict(id=f.id, title=f.title, address=f.address, cadastre=f.cadastre, note=f.note, accounts=f.accounts, photo=f.photo)
+    return dict(id=f.id, title=f.title, address=f.address, cadastre=f.cadastre, note=f.note, accounts=f.accounts, balances=f.balances, photo=f.photo)
 
 
 def tenant_out(x: Lease) -> dict:
@@ -252,7 +252,8 @@ async def flat_one(flat_id: int, w: Boss, s: S):
     f = await need_flat(s, flat_id)
     rows = await leases(s, Lease.flat_id == flat_id)
     await s.commit()
-    return flat_out(f) | dict(lease=next((lease_out(x, True) for x in rows if x.status == "active"), None),
+    from .cabinets import of_flat
+    return flat_out(f) | dict(cabinets=await of_flat(s, flat_id), lease=next((lease_out(x, True) for x in rows if x.status == "active"), None),
                               reminders=[reminder_out(r) for r in await reminders(s, Reminder.flat_id == flat_id)],
                               entries=[entry_out(e) for e in await entries(s, Entry.flat_id == flat_id)][:20],
                               history=[lease_out(x, True) for x in reversed(rows) if x.status == "ended"])
@@ -274,6 +275,7 @@ async def flat_hide(flat_id: int, w: Boss, s: S):
     if await one_lease(s, Lease.flat_id == flat_id, Lease.status == "active"):
         raise HTTPException(409, "flat_busy")
     f.archived = True
+    await s.execute(delete(Cabinet).where(Cabinet.flat_id == flat_id))
     log(s, w.user.tg_id, "flat_archived", flat=f.id)
     await s.commit()
     return {"ok": True}

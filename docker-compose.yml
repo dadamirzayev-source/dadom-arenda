@@ -27,6 +27,7 @@ services:
       ADMIN_ID: ${ADMIN_ID:?Заполните ADMIN_ID в файле .env}
       APP_URL: https://${DOMAIN:?Заполните DOMAIN в файле .env}
       AI_KEY: ${AI_KEY:-}
+      VAULT_KEY: ${VAULT_KEY:-}
       AI_MODEL: ${AI_MODEL:-}
       AI_DAILY_LIMIT: ${AI_DAILY_LIMIT:-100}
       DATABASE_URL: postgresql+asyncpg://arenda:${DB_PASSWORD}@db:5432/arenda

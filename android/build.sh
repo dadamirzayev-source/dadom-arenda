@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 : "${KEY:?Укажите файл ключа KEY}" "${KEY_PASS:?Укажите пароль ключа KEY_PASS}"
 URL=${1:-https://arenda.188-227-106-113.sslip.io}
-CODE=1 NAME=1.0   # увеличивайте CODE при каждом новом выпуске
+CODE=2 NAME=1.1   # увеличивайте CODE при каждом новом выпуске
 JAR=/usr/lib/android-sdk/platforms/android-23/android.jar
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 mkdir -p "$W/gen/uz/dadom/arenda" "$W/classes"

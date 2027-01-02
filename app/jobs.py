@@ -4,6 +4,7 @@ import asyncio
 from datetime import date
 from html import escape
 
+from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -11,7 +12,7 @@ from . import notify
 from .assistant import clean
 from .config import config
 from .db import Session
-from .models import Lease, Notice, Reminder
+from .models import Flat, Lease, Notice, Reminder
 from .notify import B, app_button, kb
 from .logic import next_time
 from .service import (claimed, free_flats, get_settings, leases, loan_left, loans, now, owner_lang, reminders, state,
@@ -100,6 +101,9 @@ async def digest(s: AsyncSession, lang: str, on: dict[str, bool]) -> str:
                          if x.registered_until and (x.registered_until - d).days <= 30])
     add("tasks", "d_tasks", tasks)
     add("loans", "d_loans", owed)
+    add("bills", "d_bills", [f"{t(lang, 'flat_row', flat=f.title)}, {t(lang, 'bill_' + k)}: <b>{money(-b['amount'], 'UZS', lang)}</b> ({day(date.fromisoformat(b['at'][:10]), lang, d)})"
+                             for f in await s.scalars(select(Flat).where(~Flat.archived).order_by(Flat.id))
+                             for k, b in f.balances.items() if b["amount"] < 0])
     calm = not parts
     add("free", "d_free", [t(lang, "flat_row", flat=f.title) for f in await free_flats(s)])
     if on.get("debt", True):

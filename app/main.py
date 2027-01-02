@@ -16,6 +16,7 @@ from .api import api
 from .money import money_api
 from .assistant import ai_api
 from .bot import dispatcher
+from .cabinets import cabinet_api
 from .config import config
 from .devices import device_api
 from .notebook import book_api
@@ -56,6 +57,7 @@ app.include_router(money_api)
 app.include_router(ai_api)
 app.include_router(device_api)
 app.include_router(book_api)
+app.include_router(cabinet_api)
 
 
 @app.exception_handler(Exception)

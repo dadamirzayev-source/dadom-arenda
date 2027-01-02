@@ -47,6 +47,10 @@ ENV
   ) || stop "не удалось записать настройки."
   echo "Настройки сохранены."
 fi
+# Ключ для паролей от кабинетов коммуналки. Лежит отдельно от базы и её копий
+if ! grep -q '^VAULT_KEY=.' .env; then
+  (umask 077; grep -v '^VAULT_KEY=' .env > .env.new; echo "VAULT_KEY=$(head -c 32 /dev/urandom | base64 | tr '+/' '-_')" >> .env.new; mv .env.new .env)
+fi
 PORT=$(sed -n 's/^APP_PORT=//p' .env); DOMAIN=$(sed -n 's/^DOMAIN=//p' .env)
 
 echo "Запускаю программу, это займёт несколько минут..."

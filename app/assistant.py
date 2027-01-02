@@ -44,7 +44,7 @@ def i_(about: str) -> dict:
 CUR = s_("Валюта. Если не сказана: до 10000 это USD, больше это UZS", "USD", "UZS")
 TOOLS = [
     tool("flats", "Все квартиры: кто живёт, цена, долг, следующая оплата, срок договора, свободные. Есть общий долг"),
-    tool("flat_details", "Одна квартира подробно: телефон арендатора, адрес, лицевые счета, кадастр, счётчики, залог, примечания, история", ("flat_id",), flat_id=i_("id из flats")),
+    tool("flat_details", "Одна квартира подробно: телефон арендатора, адрес, лицевые счета, баланс коммуналки, кадастр, счётчики, залог, примечания, история", ("flat_id",), flat_id=i_("id из flats")),
     tool("operations", "Последние движения денег: оплаты аренды, приход, расход. Новые сначала", (), flat_id=i_("только по этой квартире"), limit=i_("сколько, до 50"), since=s_("с даты YYYY-MM-DD"), until=s_("по дату YYYY-MM-DD")),
     tool("month_report", "Готовые итоги месяца: пришло, ушло, осталось, статьи, по квартирам, долги, залоги", (), month=s_("YYYY-MM, по умолчанию текущий")),
     tool("people_debts", "Долги с людьми, не аренда: кто должен отцу (lent) и кому должен он (borrowed)"),
@@ -108,7 +108,7 @@ async def read(s, w: Who, name: str, a: dict):
         for x in reversed(rows):
             d = lease_out(x, True)
             out.append({k: d[k] for k in keep} | {"meters": [{k: m[k] for k in ("kind", "stage", "value")} for m in d["meters"]]})
-        return {"flat": f.title, "address": f.address, "cadastre": f.cadastre, "accounts": f.accounts, "note": f.note, "leases": out[:4]}
+        return {"flat": f.title, "address": f.address, "cadastre": f.cadastre, "accounts": f.accounts, "utility_balances_uzs_minus_is_debt": f.balances, "note": f.note, "leases": out[:4]}
     if name == "operations":
         rows = [r for r in await ledger(w, s) if (not a.get("flat_id") or r["flat_id"] == a["flat_id"])
                 and str(r["on"]) >= a.get("since", "") and str(r["on"]) <= a.get("until", "9999")]

@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Ctx, api, inTg, keep, makeT, signedIn, tg } from './lib.js';
 import { Login } from './login.jsx';
+import { refresh } from './cabinets.jsx';
 import * as Owner from './owner.jsx';
 import { Assistant } from './assistant.jsx';
 import * as Cash from './money.jsx';
@@ -48,6 +49,8 @@ function App() {
     document.addEventListener('visibilitychange', seen);
     return () => document.removeEventListener('visibilitychange', seen);
   }, [failed]);
+  // Открыли приложение на телефоне: обновляем балансы коммуналки, которым пора
+  useEffect(() => { if (me?.staff) refresh().catch(() => {}); }, [me]);
   useEffect(() => { document.documentElement.lang = t.lang; }, [t.lang]);
   useEffect(() => { document.documentElement.dataset.size = me?.text_size || 1; }, [me?.text_size]);
 

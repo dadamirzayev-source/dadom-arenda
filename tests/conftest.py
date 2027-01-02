@@ -9,7 +9,7 @@ from datetime import datetime
 from urllib.parse import urlencode
 
 os.environ.update(BOT_TOKEN="123456:TEST", OWNER_ID="1001", ADMIN_ID="1002", APP_URL="https://example.test",
-                  DATA_DIR=tempfile.mkdtemp(),
+                  DATA_DIR=tempfile.mkdtemp(), VAULT_KEY="MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=",
                   DATABASE_URL=os.environ.get("TEST_DATABASE_URL", "postgresql+asyncpg://postgres@127.0.0.1:5544/arenda_test"))
 
 import httpx

@@ -9,3 +9,4 @@ pillow==13.0.0
 python-multipart==0.0.37
 tzdata==2026.6
 av==19.1.0
+cryptography==51.0.1
