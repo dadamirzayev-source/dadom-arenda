@@ -132,7 +132,7 @@ export function Flats() {
                 <div><strong>{f.title}</strong>
                   {x ? (
                     <><span>{x.tenant_name}</span><small>{x.end ? `${t.until}: ${t.date(x.end)}` : t.openEnded}</small>
-                      <span className="ends"><span>{t.money(x.price, x.currency)}</span>{x.overdue_days ? <span className="red">{t.debt}</span> : x.next_due && <span className="blue">{t.date(x.next_due)}</span>}</span></>
+                      <span className="ends"><span>{x.price ? t.money(x.price, x.currency) : t.noPrice}</span>{x.overdue_days ? <span className="red">{t.debt}</span> : x.next_due && <span className="blue">{t.date(x.next_due)}</span>}</span></>
                   ) : <span className="badge free">{t.free}</span>}
                 </div>
               </button>
@@ -200,10 +200,10 @@ export function FlatPage({ id }) {
       <header className="hero"><button type="button" className="quiet" style={{ color: '#dbe3ff', padding: 0 }} onClick={() => go('flats')}>‹ {t.flats}</button><div className="named"><FlatPic id={f.id} photo={f.photo} on={!!x} /><div><h1>{f.title}</h1>{f.address && <p>{f.address}</p>}</div></div></header>
       {x && (
         <div className="tenant">
-          <div className="who"><div><strong>{x.tenant_name}</strong>{phoneView(x.tenant_phone)}<br />{x.connected ? t.connected : t.notConnected}</div>
-            {x.connected ? <a className="main dark" href={`tel:+${x.tenant_phone}`}>{t.call}</a> : <button type="button" className="main dark" onClick={() => go('invite', { id, name: x.tenant_name })}>{t.invite}</button>}</div>
+          <div className="who"><div><strong>{x.tenant_name}</strong>{x.tenant_phone && <>{phoneView(x.tenant_phone)}<br /></>}{x.connected ? t.connected : t.notConnected}</div>
+            {x.connected ? <a className="main dark" href={`tel:+${x.tenant_phone}`}>{t.call}</a> : x.tenant_phone ? <button type="button" className="main dark" onClick={() => go('invite', { id, name: x.tenant_name })}>{t.invite}</button> : <button type="button" className="main dark" onClick={() => go('lease', { flat: f, lease: x })}>{t.fillIn}</button>}</div>
           <dl>
-            <div><dt>{t.rentOn(x.pay_day)}</dt><dd>{t.money(x.price, x.currency)}</dd></div>
+            <div><dt>{t.rentOn(x.pay_day)}</dt><dd>{x.price ? t.money(x.price, x.currency) : t.notSet}</dd></div>
             <div><dt>{t.depositYou}</dt><dd>{x.deposit ? t.money(x.deposit, x.currency) : t.no}</dd></div>
             <div><dt>{t.until}</dt><dd>{x.end ? t.date(x.end) : t.openEnded}</dd></div>
             <div><dt>{t.debt}</dt><dd className={x.debt ? 'red' : ''}>{x.debt ? t.money(x.debt, x.currency) : t.no}</dd></div>
@@ -245,7 +245,7 @@ export function FlatPage({ id }) {
         {f.history.length > 0 && (
           <section><h2>{t.history}</h2>{f.history.map((h) => (
             <details key={h.id}><summary>{h.tenant_name}, {t.date(h.start)} – {t.date(h.ended_on)}</summary>
-              <Row k={t.phone} v={phoneView(h.tenant_phone)} /><Row k={t.price} v={t.money(h.price, h.currency)} />
+              {h.tenant_phone && <Row k={t.phone} v={phoneView(h.tenant_phone)} />}<Row k={t.price} v={h.price ? t.money(h.price, h.currency) : t.notSet} />
               {h.debt > 0 && <Row k={t.debt} v={<span className="red">{t.money(h.debt, h.currency)}</span>} />}
               {h.debt > 0 && <button type="button" className="soft" style={{ width: '100%', marginTop: 8 }} onClick={() => setSheet({ pay: h })}>{t.received}</button>}
               <Meters list={h.meters} />
@@ -272,7 +272,7 @@ export function FlatPage({ id }) {
 
 function PaySheet({ x, close, done }) {
   const { t, me, say } = useApp();
-  const [amount, setAmount] = useState(x.debt || x.next_amount || x.price);
+  const [amount, setAmount] = useState(x.debt || x.next_amount || x.price || '');
   const [when, setWhen] = useState(me.today);
   return (
     <Sheet title={t.received} close={close}>
@@ -284,9 +284,12 @@ function PaySheet({ x, close, done }) {
   );
 }
 
+// Так сервер записывает договор, у которого не указали имя
+const NONAME = ['Без имени', 'Ismsiz'];
+
 export function LeaseForm({ flat, lease }) {
   const { t, me, say, swap, back } = useApp();
-  const [f, set] = useState(() => (lease ? { ...lease, tenant_phone: phoneView(lease.tenant_phone) } : {
+  const [f, set] = useState(() => (lease ? { ...lease, tenant_name: NONAME.includes(lease.tenant_name) ? '' : lease.tenant_name, tenant_phone: lease.tenant_phone ? phoneView(lease.tenant_phone) : '+998 ', price: lease.price || '', deposit: lease.deposit || '' } : {
     tenant_name: '', tenant_phone: '+998 ', start: me.today, end: addYear(me.today), pay_day: parts(me.today)[2], price: '', deposit: '', registered: false, registered_until: '', note: '',
   }));
   const [open, setOpen] = useState(lease ? !lease.end : false);
@@ -294,37 +297,42 @@ export function LeaseForm({ flat, lease }) {
   const [meters, setMeters] = useState({});
   const [bad, setBad] = useState(false);
   const put = (k) => (v) => set((o) => ({ ...o, [k]: v }));
-  const cur = lease ? lease.currency : manual || ((f.price || 0) <= 10000 ? 'USD' : 'UZS');
+  // Валюту можно выбрать, пока по договору не было ни цены, ни оплат
+  const choose = !lease || (!lease.price && !lease.payments.length);
+  const cur = choose ? manual || ((f.price || f.deposit || 0) <= 10000 ? 'USD' : 'UZS') : lease.currency;
   const unit = cur === 'USD' ? '$' : t.som;
-  const digits = String(f.tenant_phone).replace(/\D/g, '');
+  const typed = String(f.tenant_phone).replace(/\D/g, '');
+  const digits = typed === '998' ? '' : typed;
   const day = num(f.pay_day);
-  const wrong = { name: !f.tenant_name.trim(), phone: digits.length < 9 || digits.length === 10 || digits.length > 15, price: !f.price, day: day < 1 || day > 31, end: !open && (!f.end || f.end < f.start), start: !f.start };
+  // Пустое поле не ошибка, ошибка только недописанное
+  const wrong = { phone: digits && (digits.length < 9 || digits.length === 10 || digits.length > 15), day: String(f.pay_day).trim() && (day < 1 || day > 31), end: !open && f.end && f.start && f.end < f.start };
   const save = async () => {
-    if (Object.values(wrong).some(Boolean)) { setBad(true); say(wrong.end && f.end ? t.e_dates : t.e_required, true); setTimeout(() => document.querySelector('.bad input')?.scrollIntoView({ block: 'center' })); return; }
-    const body = { tenant_name: f.tenant_name, tenant_phone: digits, start: f.start, end: open ? null : f.end, pay_day: day, price: f.price, deposit: f.deposit || 0, registered: f.registered, registered_until: (f.registered && f.registered_until) || null, note: f.note };
+    if (Object.values(wrong).some(Boolean)) { setBad(true); say(wrong.end ? t.e_dates : wrong.phone ? t.e_phone : t.e_day, true); setTimeout(() => document.querySelector('.bad input')?.scrollIntoView({ block: 'center' })); return; }
+    const body = { tenant_name: f.tenant_name, tenant_phone: digits, start: f.start || null, end: (!open && f.end) || null, pay_day: day || null, price: f.price || 0, currency: choose ? cur : null, deposit: f.deposit || 0, registered: f.registered, registered_until: (f.registered && f.registered_until) || null, note: f.note };
     if (lease) { await api(`/leases/${lease.id}`, { method: 'PATCH', body }); say(t.saved); back(); return; }
-    const r = await api(`/flats/${flat.id}/lease`, { method: 'POST', body: { ...body, currency: cur } });
+    const r = await api(`/flats/${flat.id}/lease`, { method: 'POST', body });
     const failed = await sendMeters(r.id, 'in', meters);
     if (failed) say(t.metersFailed, true);
-    swap('invite', { id: flat.id, name: r.tenant_name, fresh: true });
+    if (r.tenant_phone) swap('invite', { id: flat.id, name: r.tenant_name, fresh: true });
+    else { swap('flat', { id: flat.id }); if (!failed) say(t.saved); }
   };
   return (
     <>
       <Top title={lease ? t.editLease : t.rent} sub={flat.title} />
       <div className="pad">
-        {lease && <p className="tip">{t.editLeaseHint}</p>}
-        <Input label={t.name} error={bad && wrong.name} value={f.tenant_name} set={put('tenant_name')} maxLength={200} />
-        <Input label={t.phone} hint={lease && digits !== lease.tenant_phone ? t.phoneWarn : t.phoneHint} error={bad && wrong.phone} type="tel" value={f.tenant_phone} set={put('tenant_phone')} />
+        <p className="tip">{lease ? t.editLeaseHint : t.rentAny}</p>
+        <Input label={t.name} value={f.tenant_name} set={put('tenant_name')} maxLength={200} />
+        <Input label={t.phone} hint={lease?.tenant_phone && digits !== lease.tenant_phone ? t.phoneWarn : t.phoneHint} error={bad && wrong.phone} type="tel" value={f.tenant_phone} set={put('tenant_phone')} />
         <div className="field"><label>{t.term}</label><Pick label={t.term} value={open} set={setOpen} options={[[false, t.fixed], [true, t.open]]} /></div>
         <div className={lease || open ? '' : 'two'}>
-          {!lease && <Input label={t.start} type="date" error={bad && wrong.start} value={f.start} set={(v) => set((o) => ({ ...o, start: v, end: v && o.end === (o.start && addYear(o.start)) ? addYear(v) : o.end, pay_day: v && num(o.pay_day) === parts(o.start || v)[2] ? parts(v)[2] : o.pay_day }))} />}
+          {!lease && <Input label={t.start} type="date" value={f.start} set={(v) => set((o) => ({ ...o, start: v, end: v && o.end === (o.start && addYear(o.start)) ? addYear(v) : o.end, pay_day: v && num(o.pay_day) === parts(o.start || v)[2] ? parts(v)[2] : o.pay_day }))} />}
           {!open && <Input label={t.end} type="date" error={bad && wrong.end} min={f.start} value={f.end} set={put('end')} />}
         </div>
         <div className="two" style={{ gridTemplateColumns: '1.5fr 1fr' }}>
-          <Money label={lease ? `${t.price}, ${unit}` : t.price} error={bad && wrong.price} value={f.price} set={(v) => { put('price')(v); setManual(null); }} />
+          <Money label={choose ? t.price : `${t.price}, ${unit}`} value={f.price} set={(v) => { put('price')(v); setManual(null); }} />
           <Input label={t.payDay} error={bad && wrong.day} inputMode="numeric" maxLength={2} value={f.pay_day} set={put('pay_day')} />
         </div>
-        {!lease && <div className="field"><Pick label={t.price} value={cur} set={setManual} options={[['USD', t.usd], ['UZS', t.uzs]]} /><small>{t.curHint}</small></div>}
+        {choose && <div className="field"><Pick label={t.price} value={cur} set={setManual} options={[['USD', t.usd], ['UZS', t.uzs]]} /><small>{t.curHint}</small></div>}
         <Money label={`${t.deposit}, ${unit}`} value={f.deposit} set={put('deposit')} />
         <div className="box"><Check value={f.registered} set={(v) => set((o) => ({ ...o, registered: v, registered_until: v && !o.registered_until && !open ? o.end : o.registered_until }))}>{t.registered}</Check>
           {f.registered && <Input label={t.regUntil} type="date" value={f.registered_until} set={put('registered_until')} />}</div>

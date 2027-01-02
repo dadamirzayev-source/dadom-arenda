@@ -51,13 +51,13 @@ class FlatIn(BaseModel):
         return {k: n for k, n in v.items() if k in KINDS and n}
 
 
-class LeaseIn(BaseModel):
-    tenant_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
-    tenant_phone: str
-    start: date
+class LeaseBase(BaseModel):
+    """Сдать можно и с пустыми полями, остальное дописывают потом. Цена 0: не указана, оплаты не начисляются."""
+    tenant_name: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] = ""
+    tenant_phone: str = ""
     end: date | None = None
-    pay_day: int = Field(ge=1, le=31)
-    price: Amount
+    pay_day: int | None = Field(None, ge=1, le=31)
+    price: int = Field(0, ge=0, le=10**12)
     currency: Literal["USD", "UZS"] | None = None
     deposit: int = Field(0, ge=0, le=10**12)
     registered: bool = False
@@ -68,28 +68,25 @@ class LeaseIn(BaseModel):
     @classmethod
     def phone(cls, v):
         v = normalize_phone(v)
-        if not 11 <= len(v) <= 15:
+        if v in ("", "998"):  # в поле остался только код страны
+            return ""
+        if not 11 <= len(v) <= 15:  # начали писать и не закончили: это опечатка
             raise ValueError("phone")
         return v
 
+
+class LeaseIn(LeaseBase):
+    start: date | None = None
+
     @model_validator(mode="after")
     def order(self):
-        if self.end and self.end < self.start:
+        if self.start and self.end and self.end < self.start:
             raise ValueError("end before start")
         return self
 
 
-class LeaseEdit(BaseModel):
-    tenant_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
-    tenant_phone: str
-    end: date | None = None
-    pay_day: int = Field(ge=1, le=31)
-    price: Amount
-    deposit: int = Field(ge=0, le=10**12)
-    registered: bool = False
-    registered_until: date | None = None
-    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)] = ""
-    phone = field_validator("tenant_phone")(LeaseIn.phone.__func__)
+class LeaseEdit(LeaseBase):
+    pass
 
 
 class PayIn(BaseModel):
@@ -316,10 +313,15 @@ async def flat_photo(flat_id: int, w: Boss, s: S):
 async def lease_add(flat_id: int, body: LeaseIn, w: Boss, s: S):
     await need_flat(s, flat_id)
     data = body.model_dump()
-    data["currency"] = body.currency or guess_currency(body.price)
+    data["currency"] = body.currency or guess_currency(body.price or body.deposit)
+    data["start"] = start = body.start or today()
+    if body.end and body.end < start:
+        raise HTTPException(422, "dates")
+    data["pay_day"] = body.pay_day or start.day
+    data["tenant_name"] = body.tenant_name or t(w.user.lang, "no_name")
     if not body.registered:
         data["registered_until"] = None
-    x = Lease(flat_id=flat_id, bill_from=max(body.start, today()), status="active", **data)
+    x = Lease(flat_id=flat_id, bill_from=max(start, today()), status="active", **data)
     s.add(x)
     try:
         await s.flush()
@@ -329,7 +331,7 @@ async def lease_add(flat_id: int, body: LeaseIn, w: Boss, s: S):
     log(s, w.user.tg_id, "lease_added", lease=x.id, price=x.price, currency=x.currency)
     await s.commit()
     # Если этот человек уже подтвердил номер раньше, подключаем сразу
-    if known := await s.scalar(select(User).where(User.phone == body.tenant_phone)):
+    if body.tenant_phone and (known := await s.scalar(select(User).where(User.phone == body.tenant_phone))):
         await actions.try_link(s, known)
     out = lease_out(await need_lease(s, x.id), True)
     await s.commit()
@@ -343,9 +345,18 @@ async def lease_edit(lease_id: int, body: LeaseEdit, w: Boss, s: S):
         raise HTTPException(422, "dates")
     before = (x.end, x.price)
     data = body.model_dump()
+    data["pay_day"] = body.pay_day or x.pay_day
+    data["tenant_name"] = body.tenant_name or t(w.user.lang, "no_name")
+    # Валюту меняем, только пока по договору не было ни цены, ни денег
+    cur = data.pop("currency")
+    if cur and not x.price and not x.charges and not x.payments:
+        x.currency = cur
+    if body.price and not x.price:
+        # Цену дописали позже: начисляем с этого месяца, старых долгов не появляется
+        x.bill_from = max(x.bill_from, today().replace(day=1))
     if not body.registered:
         data["registered_until"] = None
-    if body.pay_day != x.pay_day and x.charges:
+    if data["pay_day"] != x.pay_day and x.charges:
         # Новый день действует со следующего месяца, иначе месяц начислится дважды
         last = x.charges[-1].due
         x.bill_from = date(last.year + last.month // 12, last.month % 12 + 1, 1)
@@ -361,9 +372,9 @@ async def lease_edit(lease_id: int, body: LeaseEdit, w: Boss, s: S):
     await add_charges(s, x)
     await s.commit()
     if x.tenant_id is None:
-        if known := await s.scalar(select(User).where(User.phone == x.tenant_phone)):
+        if x.tenant_phone and (known := await s.scalar(select(User).where(User.phone == x.tenant_phone))):
             await actions.try_link(s, known)
-    elif before != (x.end, x.price):
+    elif x.price and before != (x.end, x.price):
         u = x.tenant
         await notify.send(u.tg_id, t(u.lang, "renewed", flat=x.flat.title, sum=money(x.price, x.currency, u.lang),
                                      until=day(x.end, u.lang) if x.end else t(u.lang, "open_ended")))

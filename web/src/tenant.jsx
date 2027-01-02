@@ -34,7 +34,7 @@ function Rent({ x, first, phone, reload }) {
         <section><h2>{t.yourDeal}</h2>
           <Row k={t.flat} v={x.flat} />{x.address && <Row k={t.address} v={x.address} />}
           <Row k={t.startRent} v={t.date(x.start)} /><Row k={t.validTo} v={x.end ? t.date(x.end) : t.openEnded} />
-          <Row k={t.monthPrice} v={t.money(x.price, x.currency)} />{x.debt > 0 && x.next_due && <Row k={t.tNext} v={t.date(x.next_due)} />}
+          <Row k={t.monthPrice} v={x.price ? t.money(x.price, x.currency) : t.notSet} />{x.debt > 0 && x.next_due && <Row k={t.tNext} v={t.date(x.next_due)} />}
           <Row k={t.yourDeposit} v={x.deposit ? t.money(x.deposit, x.currency) : t.no} /></section>
         <section><h2>{t.bills}</h2>{bills.length ? bills.map((k) => <CopyRow key={k} k={t[k]} v={x.accounts[k]} />) : <p style={{ color: 'var(--soft)' }}>{t.noBills}</p>}</section>
         {x.meters.length > 0 && <section><h2>{t.meters}</h2><small>{t.metersIn}</small><Meters list={x.meters} /></section>}

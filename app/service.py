@@ -61,7 +61,7 @@ def log(s: AsyncSession, tg_id: int, action: str, **data) -> None:
 
 async def add_charges(s: AsyncSession, lease: Lease) -> None:
     """Дописывает начисления, срок которых уже наступил. Повторный вызов безопасен."""
-    if lease.status != "active":
+    if lease.status != "active" or not lease.price:  # без цены начислять нечего
         return
     until = min(today(), lease.end) if lease.end else today()
     rows = [dict(lease_id=lease.id, due=d, amount=lease.price)

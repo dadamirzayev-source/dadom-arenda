@@ -248,3 +248,24 @@ async def test_text_size(api):
     assert (await api(OWNER, "PATCH", "/me", json={"text_size": 3}))["text_size"] == 3
     assert (await api(OWNER, "PATCH", "/me", json={"lang": "uz"}))["text_size"] == 3
     await api(OWNER, "PATCH", "/me", 422, json={"text_size": 9})
+
+
+async def test_rent_with_empty_fields(tg, api, clock):
+    f = await api(OWNER, "POST", "/flats", 201, json={"title": "А"})
+    url = f"/flats/{f['id']}/lease"
+    await api(OWNER, "POST", url, 422, json={"tenant_phone": "+998 90 12"})  # недописанный номер
+    x = await api(OWNER, "POST", url, 201, json={"tenant_phone": "+998 "})
+    assert (x["tenant_name"], x["tenant_phone"], x["price"], x["pay_day"], x["start"], x["end"]) == ("Без имени", "", 0, 1, "2027-01-01", None)
+    assert x["debt"] == 0 and x["next_due"] is None
+    clock.set("2027-03-10 12:00")
+    assert (await api(OWNER, "GET", "/home"))["leases"][0]["debt"] == 0
+    await api(OWNER, "GET", "/report")
+    from app.db import Session
+    from app.jobs import digest
+    async with Session() as s:
+        assert "Без имени" not in await digest(s, "ru", {})
+    # Дописали цену в марте: долг только за март, валюту можно выбрать
+    x = await api(OWNER, "PATCH", f"/leases/{x['id']}", json={"tenant_name": "Азиз", "tenant_phone": "901234567", "price": 3_000_000, "currency": "UZS"})
+    assert (x["debt"], x["currency"], x["next_due"]) == (3_000_000, "UZS", "2027-04-01")
+    x = await api(OWNER, "PATCH", f"/leases/{x['id']}", json={"tenant_name": "Азиз", "tenant_phone": "901234567", "price": 3_000_000, "currency": "USD"})
+    assert x["currency"] == "UZS"
