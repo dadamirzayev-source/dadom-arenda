@@ -14,7 +14,7 @@ DEFAULTS = {
     "digest_time": "09:00",
     "tenant_time": "10:00",
     "phone": "",
-    "sections": {k: True for k in ("claims", "overdue", "today", "soon", "contracts", "reg", "tasks", "loans", "free", "debt")},
+    "sections": {k: True for k in ("claims", "overdue", "today", "soon", "contracts", "tasks", "loans", "free", "debt")},
 }
 
 FULL = (selectinload(Lease.flat), selectinload(Lease.tenant), selectinload(Lease.charges),
@@ -46,7 +46,7 @@ async def owner_lang(s: AsyncSession) -> str:
 async def get_settings(s: AsyncSession) -> dict:
     saved = {r.key: r.value for r in await s.scalars(select(Setting))}
     out = {**DEFAULTS, **saved}
-    out["sections"] = {**DEFAULTS["sections"], **out["sections"]}
+    out["sections"] = {k: out["sections"].get(k, v) for k, v in DEFAULTS["sections"].items()}
     return out
 
 

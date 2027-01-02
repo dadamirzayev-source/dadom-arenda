@@ -40,7 +40,6 @@ function todo({ leases, reminders, loans }, t, today) {
     if (x.status !== 'active') continue;
     if (!x.debt && x.next_due && daysBetween(today, x.next_due) <= 14) at('next', x.next_due, t.pays(x.tenant_name), `${t.money(x.next_amount, x.currency)}, ${t.rel(x.next_due)}`);
     if (x.end && daysBetween(today, x.end) <= 30) at('end', x.end, x.end < today ? t.expired : t.ends, `${x.flat}, ${t.rel(x.end)}`, x.end < today);
-    if (x.registered_until && daysBetween(today, x.registered_until) <= 30) at('reg', x.registered_until, t.regEnds, `${x.flat}, ${t.rel(x.registered_until)}`, x.registered_until < today);
   }
   return out.sort((a, b) => (b.kind === 'claim') - (a.kind === 'claim') || a.date.localeCompare(b.date));
 }
@@ -211,7 +210,6 @@ export function FlatPage({ id }) {
             <div><dt>{t.debt}</dt><dd className={x.debt ? 'red' : ''}>{x.debt ? t.money(x.debt, x.currency) : t.no}</dd></div>
             {x.next_due && <div style={{ gridColumn: '1 / -1' }}><dt>{t.nextPay}</dt><dd>{t.date(x.next_due)}, {t.money(x.next_amount, x.currency)}</dd></div>}
           </dl>
-          <div className="reg">{x.registered ? `✓ ${t.regYes(x.registered_until && t.date(x.registered_until))}` : t.regNo}</div>
         </div>
       )}
       <div className="pad">
@@ -289,7 +287,7 @@ const NONAME = ['Без имени', 'Ismsiz'];
 export function LeaseForm({ flat, lease }) {
   const { t, me, say, swap, back } = useApp();
   const [f, set] = useState(() => (lease ? { ...lease, tenant_name: NONAME.includes(lease.tenant_name) ? '' : lease.tenant_name, tenant_phone: lease.tenant_phone ? phoneView(lease.tenant_phone) : '+998 ', price: lease.price || '', deposit: lease.deposit || '' } : {
-    tenant_name: '', tenant_phone: '+998 ', start: me.today, end: addYear(me.today), pay_day: parts(me.today)[2], price: '', deposit: '', registered: false, registered_until: '', note: '',
+    tenant_name: '', tenant_phone: '+998 ', start: me.today, end: addYear(me.today), pay_day: parts(me.today)[2], price: '', deposit: '', note: '',
   }));
   const [open, setOpen] = useState(lease ? !lease.end : false);
   const [manual, setManual] = useState(null);
@@ -308,7 +306,7 @@ export function LeaseForm({ flat, lease }) {
   const wrong = { phone: digits && (digits.length < 9 || digits.length === 10 || digits.length > 15), day: String(f.pay_day).trim() && (day < 1 || day > 31), end: !open && f.end && f.start && f.end < f.start };
   const save = async () => {
     if (Object.values(wrong).some(Boolean)) { setBad(true); say(wrong.end ? t.e_dates : wrong.phone ? t.e_phone : t.e_day, true); setTimeout(() => document.querySelector('.bad input')?.scrollIntoView({ block: 'center' })); return; }
-    const body = { tenant_name: f.tenant_name, tenant_phone: digits, start: f.start || null, end: (!open && f.end) || null, pay_day: day || null, price: f.price || 0, currency: choose ? cur : null, deposit: f.deposit || 0, registered: f.registered, registered_until: (f.registered && f.registered_until) || null, note: f.note };
+    const body = { tenant_name: f.tenant_name, tenant_phone: digits, start: f.start || null, end: (!open && f.end) || null, pay_day: day || null, price: f.price || 0, currency: choose ? cur : null, deposit: f.deposit || 0, note: f.note };
     if (lease) { await api(`/leases/${lease.id}`, { method: 'PATCH', body }); say(t.saved); back(); return; }
     const r = await api(`/flats/${flat.id}/lease`, { method: 'POST', body });
     const failed = await sendMeters(r.id, 'in', meters);
@@ -337,8 +335,6 @@ export function LeaseForm({ flat, lease }) {
         </div>
         {choose && <div className="field"><Pick label={t.price} value={cur} set={setManual} options={[['USD', t.usd], ['UZS', t.uzs]]} /><small>{t.curHint}</small></div>}
         <Money label={`${t.deposit}, ${unit}`} value={f.deposit} set={put('deposit')} />
-        <div className="box"><Check value={f.registered} set={(v) => set((o) => ({ ...o, registered: v, registered_until: v && !o.registered_until && !open ? o.end : o.registered_until }))}>{t.registered}</Check>
-          {f.registered && <Input label={t.regUntil} type="date" value={f.registered_until} set={put('registered_until')} />}</div>
         {!lease && <section><h2>{t.meters}</h2><small>{t.metersHint}</small><MeterFields draft={meters} set={setMeters} /></section>}
         <Area label={t.note} hint={t.noteOwner} value={f.note} set={put('note')} />
       </div>

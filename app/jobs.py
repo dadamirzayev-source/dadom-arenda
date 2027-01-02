@@ -97,8 +97,6 @@ async def digest(s: AsyncSession, lang: str, on: dict[str, bool]) -> str:
     add("soon", "d_soon", [f"{day(st[x.id].next_due, lang, d)}, {who(x)}: {sum_(x, st[x.id].next_amount)}" for x in soon])
     add("contracts", "d_contracts", [f"{who(x)}: {until(x.end)}" for x in sorted(
         (x for x in active if x.end and (x.end - d).days <= 30), key=lambda x: x.end)])
-    add("reg", "d_reg", [f"{who(x)}: {until(x.registered_until)}" for x in active
-                         if x.registered_until and (x.registered_until - d).days <= 30])
     add("tasks", "d_tasks", tasks)
     add("loans", "d_loans", owed)
     add("bills", "d_bills", [f"{t(lang, 'flat_row', flat=f.title)}, {t(lang, 'bill_' + k)}: <b>{money(-b['amount'], 'UZS', lang)}</b> ({day(date.fromisoformat(b['at'][:10]), lang, d)})"

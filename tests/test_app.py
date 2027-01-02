@@ -110,7 +110,7 @@ async def test_end_disconnects_and_next_tenant_connects(api, make, join, clock, 
 
 
 def edit(x, **kw):
-    keys = "tenant_name tenant_phone end pay_day price deposit registered registered_until".split()
+    keys = "tenant_name tenant_phone end pay_day price deposit".split()
     return {k: x[k] for k in keys} | kw
 
 
@@ -196,7 +196,7 @@ async def test_contract_reminder(api, make, join, clock, sent):
 async def test_digest(api, make, clock, sent):
     await tick(clock, "2027-01-01 09:00")
     assert "спокойно" in sent[-1][1]
-    await make("Чиланзар", registered=True, registered_until="2027-01-20")
+    await make("Чиланзар")
     await make("Юнусабад", tenant_name="Дил <b>", tenant_phone="901112233", price=450, pay_day=10, start="2027-01-10", end="2027-01-31")
     await api(OWNER, "POST", "/flats", 201, json={"title": "Сергели"})
     n = len(sent)
@@ -206,7 +206,7 @@ async def test_digest(api, make, clock, sent):
     text = sent[-1][1].replace("\u00a0", " ")
     print(text)
     for part in ("Сводка на 8 января", "Просрочка", "Азиз, Чиланзар: <b>4 500 000 сум</b>, 3 дня", "10 января, Дил &lt;b&gt;, Юнусабад: <b>450 $</b>",
-                 "до 31 января, осталось 23 дня", "до 20 января, осталось 12 дней", "• Сергели", "Всего вам должны"):
+                 "до 31 января, осталось 23 дня", "• Сергели", "Всего вам должны"):
         assert part in text, part
 
 

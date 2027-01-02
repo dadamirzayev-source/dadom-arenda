@@ -56,6 +56,7 @@ class Lease(Base):
     currency: Mapped[str] = mapped_column(String(3))
     price: Mapped[int] = mapped_column(BigInteger)
     deposit: Mapped[int] = mapped_column(BigInteger, default=0)
+    # Регистрацию договора больше не спрашиваем, прежние ответы остались в базе
     registered: Mapped[bool] = mapped_column(default=False)
     registered_until: Mapped[date | None] = mapped_column(Date)
     note: Mapped[str] = mapped_column(Text, default="")

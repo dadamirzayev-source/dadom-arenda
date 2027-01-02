@@ -87,7 +87,7 @@ async def read(s, w: Who, name: str, a: dict):
             if x := rows.get(f.id):
                 d = lease_out(x)
                 row |= {"lease_id": x.id, "tenant": x.tenant_name} | {k: d[k] for k in (
-                    "price", "currency", "pay_day", "debt", "overdue_since", "overdue_days", "next_due", "next_amount", "start", "end", "registered_until")}
+                    "price", "currency", "pay_day", "debt", "overdue_since", "overdue_days", "next_due", "next_amount", "start", "end")}
                 row["waiting_confirmation"] = d["claim"]["amount"] if d["claim"] else None
             else:
                 row["free"] = True
@@ -102,7 +102,7 @@ async def read(s, w: Who, name: str, a: dict):
         if not f:
             return {"error": "нет такой квартиры"}
         rows = await leases(s, Lease.flat_id == f.id)
-        keep = ("tenant_name", "tenant_phone", "start", "end", "price", "currency", "deposit", "registered", "registered_until", "debt", "next_due", "status", "ended_on", "note")
+        keep = ("tenant_name", "tenant_phone", "start", "end", "price", "currency", "deposit", "debt", "next_due", "status", "ended_on", "note")
         out = []
         for x in reversed(rows):
             d = lease_out(x, True)

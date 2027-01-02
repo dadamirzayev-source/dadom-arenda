@@ -62,8 +62,6 @@ class LeaseBase(BaseModel):
     price: int = Field(0, ge=0, le=10**12)
     currency: Literal["USD", "UZS"] | None = None
     deposit: int = Field(0, ge=0, le=10**12)
-    registered: bool = False
-    registered_until: date | None = None
     note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)] = ""
 
     @field_validator("tenant_phone")
@@ -131,7 +129,7 @@ def lease_out(x: Lease, full: bool = False) -> dict:
     c = claimed(x)
     out = dict(id=x.id, flat_id=x.flat_id, flat=x.flat.title, photo=x.flat.photo, tenant_name=x.tenant_name, tenant_phone=x.tenant_phone,
                connected=x.tenant_id is not None, start=x.start, end=x.end, pay_day=x.pay_day, currency=x.currency,
-               price=x.price, deposit=x.deposit, registered=x.registered, registered_until=x.registered_until,
+               price=x.price, deposit=x.deposit,
                status=x.status, ended_on=x.ended_on, deposit_returned=x.deposit_returned, debt=b.debt,
                overdue_since=b.overdue_since, overdue_days=b.overdue_days, next_due=b.next_due,
                next_amount=b.next_amount, claim=pay_out(c) if c else None)
@@ -320,8 +318,6 @@ async def lease_add(flat_id: int, body: LeaseIn, w: Boss, s: S):
         raise HTTPException(422, "dates")
     data["pay_day"] = body.pay_day or start.day
     data["tenant_name"] = body.tenant_name or t(w.user.lang, "no_name")
-    if not body.registered:
-        data["registered_until"] = None
     x = Lease(flat_id=flat_id, bill_from=max(start, today()), status="active", **data)
     s.add(x)
     try:
@@ -355,8 +351,6 @@ async def lease_edit(lease_id: int, body: LeaseEdit, w: Boss, s: S):
     if body.price and not x.price:
         # Цену дописали позже: начисляем с этого месяца, старых долгов не появляется
         x.bill_from = max(x.bill_from, today().replace(day=1))
-    if not body.registered:
-        data["registered_until"] = None
     if data["pay_day"] != x.pay_day and x.charges:
         # Новый день действует со следующего месяца, иначе месяц начислится дважды
         last = x.charges[-1].due
