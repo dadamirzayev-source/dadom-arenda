@@ -101,6 +101,12 @@ export async function refresh(flatId) {
   return n > 0;
 }
 
+/* Последний баланс и когда его получили */
+export function Balance({ b, name }) {
+  const { t } = useApp();
+  return <div className="row"><span>{name}<small>{t.date(b.at.slice(0, 10))}, {b.at.slice(11, 16)}</small></span><b className={b.amount < 0 ? 'red' : 'blue'}>{b.amount < 0 ? `${t.billDebt} ` : b.amount > 0 ? '+ ' : ''}{t.money(Math.abs(b.amount), 'UZS')}</b></div>;
+}
+
 /* Раздел на экране квартиры */
 export function Bills({ f, reload }) {
   const { t, say } = useApp();
@@ -112,7 +118,7 @@ export function Bills({ f, reload }) {
   const now = async () => { say((await refresh(f.id)) ? t.billDone : t.billLater); reload(); };
   return (
     <section><h2>{t.billHead}</h2>
-      {b ? <div className="row"><span>{t.electricity}<small>{t.date(b.at.slice(0, 10))}, {b.at.slice(11, 16)}</small></span><b className={b.amount < 0 ? 'red' : 'blue'}>{b.amount < 0 ? `${t.billDebt} ` : b.amount > 0 ? '+ ' : ''}{t.money(Math.abs(b.amount), 'UZS')}</b></div>
+      {b ? <Balance b={b} name={t.electricity} />
         : <p>{c ? t.billWait : t.billNone}</p>}
       {c && stop && <div className="tip">{c.state === 'login' ? t.billLogin : t.billAccount(c.info)}{c.state === 'login' && c.info && <><br /><small>{c.info}</small></>}</div>}
       {c?.state === 'retry' && c.info && <small>{t.billRetry[c.info] || t.billRetry.layout}</small>}

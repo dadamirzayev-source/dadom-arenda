@@ -203,3 +203,7 @@ input:not([type=checkbox]):not([type=file]), textarea, select { border: 2px soli
 nav button { position: relative; } .dot { position: absolute; top: 6px; right: calc(50% - 20px); width: 13px; height: 13px; border-radius: 50%; background: #d6301f; border: 2px solid #fff; }
 .news { margin: 8px 0 14px; padding-left: 22px; display: grid; gap: 6px; }
 .wide + .tip, p + .tip { margin-top: 12px; }
+
+/* Экран арендатора */
+.home-name { margin-bottom: 14px; } .home-name strong { font-size: 24px; line-height: 1.2; overflow-wrap: anywhere; } .home-name:last-child { margin-bottom: 0; }
+.bill:has(.row + .row) > .row:first-child { border-bottom: 0; padding-bottom: 0; }

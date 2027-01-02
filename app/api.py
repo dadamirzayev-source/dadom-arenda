@@ -144,11 +144,11 @@ def flat_out(f: Flat) -> dict:
 
 
 def tenant_out(x: Lease) -> dict:
-    """Арендатор не видит кадастр, примечания отца и чужие договоры."""
+    """Арендатору: что и когда платить, номера и балансы коммуналки. Без кадастра, примечаний и условий договора."""
     b = state(x)
     c = claimed(x)
-    return dict(id=x.id, flat=x.flat.title, address=x.flat.address, accounts=x.flat.accounts, start=x.start, end=x.end,
-                currency=x.currency, price=x.price, deposit=x.deposit, debt=b.debt, overdue_days=b.overdue_days,
+    return dict(id=x.id, flat=x.flat.title, address=x.flat.address, accounts=x.flat.accounts, balances=x.flat.balances,
+                currency=x.currency, debt=b.debt, overdue_days=b.overdue_days,
                 overdue_since=b.overdue_since, next_due=b.next_due, next_amount=b.next_amount, to_pay=to_pay(x),
                 claim=pay_out(c) if c else None, meters=[meter_out(m) for m in x.meters if m.stage == "in"],
                 payments=[pay_out(p) for p in x.payments if p.status in ("confirmed", "rejected")][:12])

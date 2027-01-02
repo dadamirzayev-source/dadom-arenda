@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { billsOf, api, phoneView, openTg, useApp, useLoad } from './lib.js';
 import { Lang } from './owner.jsx';
-import { Act, Area, CopyRow, Meters, Money, Pick, Row, Sheet, Wait } from './ui.jsx';
+import { Balance } from './cabinets.jsx';
+import { Act, Area, CopyRow, Meters, Money, Pick, Sheet, Wait } from './ui.jsx';
 
 export function Tenant() {
   const { t, me } = useApp();
@@ -17,26 +18,24 @@ export function Tenant() {
 function Rent({ x, first, phone, reload }) {
   const { t, me, setMe, say } = useApp();
   const [sheet, setSheet] = useState(null);
-  const bills = billsOf(x.accounts);
+  const bills = billsOf({ ...x.balances, ...x.accounts });
   const date = x.debt ? x.overdue_since : x.next_due;
   return (
     <>
       <header className="tenant">
         {first && <Lang />}
         <div>
-          <div>{x.debt ? t.tNow : date ? t.tNext : t.tNone}</div>
+          <div className="home-name"><strong>{x.flat}</strong>{x.address && <div>{x.address}</div>}</div>
+          {date && <div>{x.debt ? t.tNow : t.tNext}</div>}
           {date && <h1 className={x.overdue_days ? 'big red' : 'big'}>{t.date(date)}</h1>}
           {date && <div style={{ fontSize: 20, fontWeight: 600 }}>{t.money(x.to_pay, x.currency)}, {x.overdue_days ? t.overdue(t.days(x.overdue_days)) : t.rel(date)}</div>}
         </div>
         {x.claim ? <div className="tip">{t.claimSent(t.money(x.claim.amount, x.currency))}</div> : x.to_pay > 0 && <button type="button" className="main dark" style={{ minHeight: 58 }} onClick={() => setSheet('pay')}>{t.iPaid}</button>}
       </header>
       <div className="pad">
-        <section><h2>{t.yourDeal}</h2>
-          <Row k={t.flat} v={x.flat} />{x.address && <Row k={t.address} v={x.address} />}
-          <Row k={t.startRent} v={t.date(x.start)} /><Row k={t.validTo} v={x.end ? t.date(x.end) : t.openEnded} />
-          <Row k={t.monthPrice} v={x.price ? t.money(x.price, x.currency) : t.notSet} />{x.debt > 0 && x.next_due && <Row k={t.tNext} v={t.date(x.next_due)} />}
-          <Row k={t.yourDeposit} v={x.deposit ? t.money(x.deposit, x.currency) : t.no} /></section>
-        <section><h2>{t.bills}</h2>{bills.length ? bills.map((k) => <CopyRow key={k} k={t[k]} v={x.accounts[k]} />) : <p style={{ color: 'var(--soft)' }}>{t.noBills}</p>}</section>
+        <section><h2>{t.bills}</h2>{bills.length ? bills.map((k) => (
+          <div className="bill" key={k}>{x.accounts[k] && <CopyRow k={t[k]} v={x.accounts[k]} />}{x.balances[k] && <Balance b={x.balances[k]} name={x.accounts[k] ? t.balance : `${t[k]}: ${t.balance.toLowerCase()}`} />}</div>
+        )) : <p style={{ color: 'var(--soft)' }}>{t.noBills}</p>}</section>
         {x.meters.length > 0 && <section><h2>{t.meters}</h2><small>{t.metersIn}</small><Meters list={x.meters} /></section>}
         {first && <section><h2>{t.remind}</h2><Pick label={t.remind} value={me.remind_days} options={[1, 3, 5].map((n) => [n, t.before(t.days(n))])} set={(remind_days) => api('/me', { method: 'PATCH', body: { remind_days } }).then(setMe, (e) => say(t.err(e.message), true))} /><small>{t.remindToo}</small></section>}
         {x.payments.length > 0 && <section><h2>{t.payments}</h2>{x.payments.map((p) => <div className="row" key={p.id}><span>{t.date(p.paid_on)}<small className={p.status === 'confirmed' ? '' : 'red'}>{p.status === 'confirmed' ? t.got : t.rejected}</small></span><b>{t.money(p.amount, x.currency)}</b></div>)}</section>}

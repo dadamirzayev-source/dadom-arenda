@@ -33,7 +33,7 @@ async def test_tenant_sees_only_own_and_no_private_fields(api, make, join, sent)
     await join(AZIZ)
     view = (await api(AZIZ, "GET", "/tenant"))["leases"][0]
     assert view["accounts"] == {"gas": "555"} and view["next_due"] == "2027-01-05"
-    assert "note" not in view and "cadastre" not in view
+    assert not {"note", "cadastre", "price", "deposit", "start", "end", "cabinets"} & view.keys() and view["balances"] == {}
     assert (await api(STRANGER, "GET", "/tenant"))["leases"] == []
     await api(STRANGER, "POST", f"/tenant/{x['id']}/claim", 404, json={})
     assert any(i == OWNER and "подключился" in m for i, m, _ in sent)
