@@ -106,7 +106,7 @@ nav [aria-current] { background: #1660d2; color: #fff; box-shadow: none; --icbg:
 .income p { font-size: 16px; } .income h1 { font-size: clamp(25px, 7.600vw, 32px); margin: 2px 0; } .income em { display: block; font-style: normal; color: #ffe08a; }
 .skyline { position: absolute; right: 16px; bottom: 0; width: 108px; }
 .homes { display: grid; gap: 12px; } .home { display: grid; grid-template-columns: 132px minmax(0, 1fr) 26px; gap: 14px; align-items: center; padding: 8px 10px 8px 8px; background: #fff; border-radius: 22px; text-align: left; box-shadow: 0 6px 20px rgb(40 84 170 / .12); color: var(--ink); }
-.pic { display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 16px; background: linear-gradient(160deg, #d8e6ff, #eef4ff); } .pic .house { width: 62%; max-width: 84px; }
+.pic { display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 16px; background: linear-gradient(160deg, #d8e6ff, #eef4ff); } .house { display: block; border-radius: 16px; } .pic .house { max-width: none; height: 100%; border-radius: inherit; }
 .info { display: grid; gap: 5px; justify-items: start; } .info strong { font-size: 19px; line-height: 1.2; overflow-wrap: anywhere; }
 .many .home { grid-template-columns: 84px minmax(0, 1fr) 24px; } .many .info strong { font-size: 18px; } .many .info { gap: 3px; } .many .pic { border-radius: 14px; }
 .badge { display: inline-flex; align-items: center; gap: 7px; padding: 4px 12px; border-radius: 20px; font-size: 15px; font-weight: 600; background: #dfeaff; color: #164fae; } .badge::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: currentColor; flex: none; }
