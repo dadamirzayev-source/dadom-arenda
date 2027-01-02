@@ -24,7 +24,7 @@ export const ru = {
   term: 'Срок', fixed: 'На срок', open: 'Бессрочно', start: 'Начало', end: 'Окончание', price: 'Цена в месяц', payDay: 'День оплаты', usd: 'Доллары', uzs: 'Сумы', som: 'сум',
   curHint: 'До 10 000 это доллары, больше это сумы. Можно сменить.', deposit: 'Залог',
   meters: 'Счётчики', metersHint: 'Запишите цифры, приложите фото или сделайте и то и другое. Это можно добавить и позже.', meterValue: 'Показание', photo: 'Фото', photoOk: 'Фото есть', addMeters: 'Добавить показания', noMeters: 'Показаний пока нет', metersIn: 'При заселении', metersOut: 'При выезде',
-  doRent: 'Сдать и получить ссылку', done: 'Квартира сдана', sendLink: (n) => `Отправьте эту ссылку: ${n} откроет бота, поделится номером и увидит свою квартиру.`, send: 'Отправить в Telegram', copyLink: 'Скопировать ссылку', shareText: 'Подключитесь к боту, чтобы видеть дату оплаты, договор и коммунальные счета', toFlat: 'Открыть квартиру',
+  doRent: 'Сдать квартиру', done: 'Квартира сдана', sendLink: (n) => `Отправьте эту ссылку: ${n} откроет бота, поделится номером и увидит свою квартиру.`, send: 'Отправить в Telegram', copyLink: 'Скопировать ссылку', shareText: 'Подключитесь к боту, чтобы видеть дату оплаты, договор и коммунальные счета', toFlat: 'Открыть квартиру',
   metersFailed: 'Квартира сдана, но не все показания сохранились. Добавьте их ещё раз в карточке квартиры.',
   connected: 'в боте', notConnected: 'ещё не подключился', invite: 'Пригласить', call: 'Позвонить', rentOn: (d) => `Аренда, ${d} числа`, depositYou: 'Залог у вас', until: 'Договор до', openEnded: 'Бессрочно', debt: 'Долг', no: 'Нет', nextPay: 'Следующая оплата',
  
@@ -74,7 +74,7 @@ export const uz = {
   term: 'Muddat', fixed: 'Muddatli', open: 'Muddatsiz', start: 'Boshlanishi', end: 'Tugashi', price: 'Oylik narx', payDay: 'To‘lov kuni', usd: 'Dollar', uzs: 'So‘m', som: 'so‘m',
   curHint: '10 000 gacha dollar, undan ko‘pi so‘m. O‘zgartirish mumkin.', deposit: 'Garov',
   meters: 'Hisoblagichlar', metersHint: 'Raqamni yozing, rasm qo‘ying yoki ikkalasini ham qiling. Keyin qo‘shsa ham bo‘ladi.', meterValue: 'Ko‘rsatkich', photo: 'Rasm', photoOk: 'Rasm bor', addMeters: 'Ko‘rsatkich qo‘shish', noMeters: 'Ko‘rsatkichlar hali yo‘q', metersIn: 'Ko‘chib kirishda', metersOut: 'Ko‘chib chiqishda',
-  doRent: 'Ijaraga berib, havola olish', done: 'Kvartira ijaraga berildi', sendLink: (n) => `Ushbu havolani yuboring: ${n} botni ochadi, raqamini ulashadi va kvartirasini ko‘radi.`, send: 'Telegramda yuborish', copyLink: 'Havoladan nusxa olish', shareText: 'To‘lov sanasi, shartnoma va kommunal hisoblarni ko‘rish uchun botga ulaning', toFlat: 'Kvartirani ochish',
+  doRent: 'Ijaraga berish', done: 'Kvartira ijaraga berildi', sendLink: (n) => `Ushbu havolani yuboring: ${n} botni ochadi, raqamini ulashadi va kvartirasini ko‘radi.`, send: 'Telegramda yuborish', copyLink: 'Havoladan nusxa olish', shareText: 'To‘lov sanasi, shartnoma va kommunal hisoblarni ko‘rish uchun botga ulaning', toFlat: 'Kvartirani ochish',
   metersFailed: 'Kvartira ijaraga berildi, lekin ba’zi ko‘rsatkichlar saqlanmadi. Ularni kvartira kartasida qayta qo‘shing.',
   connected: 'botda', notConnected: 'hali ulanmagan', invite: 'Taklif qilish', call: 'Qo‘ng‘iroq', rentOn: (d) => `Ijara, har oyning ${d}-kuni`, depositYou: 'Sizdagi garov', until: 'Shartnoma muddati', openEnded: 'Muddatsiz', debt: 'Qarz', no: 'Yo‘q', nextPay: 'Keyingi to‘lov',
  
