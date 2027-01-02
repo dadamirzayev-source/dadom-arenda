@@ -437,7 +437,7 @@ function SettingsForm({ data }) {
   const [f, set] = useState({ ...data, phone: data.phone ? phoneView(data.phone) : '+998 ' });
   const save = async () => {
     const phone = f.phone.replace(/\D/g, '');
-    await api('/settings', { method: 'PUT', body: { ...f, phone: phone.length < 9 ? '' : phone } });
+    await api('/settings', { method: 'PUT', body: { ...f, bill_low: f.bill_low || 0, phone: phone.length < 9 ? '' : phone } });
     say(t.saved);
   };
   return (
@@ -445,6 +445,7 @@ function SettingsForm({ data }) {
       <section style={{ display: 'grid', gap: 14 }}><h2>{t.digest}</h2><Input type="time" label={t.digestTime} value={f.digest_time} set={(v) => set({ ...f, digest_time: v })} />
         <div><small>{t.sectionsTitle}</small>{Object.keys(f.sections).map((k) => <Check key={k} value={f.sections[k]} set={(v) => set({ ...f, sections: { ...f.sections, [k]: v } })}>{t['s_' + k]}</Check>)}</div></section>
       <Input type="time" label={t.tenantTime} value={f.tenant_time} set={(v) => set({ ...f, tenant_time: v })} />
+      <Money label={t.billLowTitle} hint={t.billLowHint} value={f.bill_low} set={(v) => set({ ...f, bill_low: v })} />
       <Input type="tel" label={t.myPhone} value={f.phone} set={(v) => set({ ...f, phone: v })} />
       <Act disabled={!f.digest_time || !f.tenant_time} run={save}>{t.save}</Act>
     </>

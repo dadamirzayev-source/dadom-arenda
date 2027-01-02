@@ -75,7 +75,7 @@ async def test_claim_partial_then_rest(api, make, join, clock, sent):
     await api(OWNER, "POST", f"/payments/{claim['id']}/confirm", 409, json={})
     home = await api(OWNER, "GET", "/home")
     assert home["debt"]["UZS"] == 2_500_000
-    assert "Осталось доплатить" in sent[-1][1] and sent[-1][0] == AZIZ
+    assert "не полностью" in sent[-1][1] and sent[-1][0] == AZIZ
     await api(OWNER, "POST", f"/leases/{x['id']}/payments", 201, json={"amount": 2_500_000})
     view = (await api(AZIZ, "GET", "/tenant"))["leases"][0]
     assert view["debt"] == 0 and view["next_due"] == "2027-02-05"
@@ -105,7 +105,7 @@ async def test_end_disconnects_and_next_tenant_connects(api, make, join, clock, 
     await api(OWNER, "POST", f"/flats/{x['flat_id']}/lease", 201, json=dict(
         tenant_name="Новый", tenant_phone="901112233", start="2027-01-07", pay_day=7, price=500))
     await join(STRANGER, "998901112233")
-    assert (await api(STRANGER, "GET", "/tenant"))["leases"][0]["currency"] == "USD"
+    assert len((await api(STRANGER, "GET", "/tenant"))["leases"]) == 1
     assert len((await api(OWNER, "GET", f"/flats/{x['flat_id']}"))["history"]) == 1
 
 
@@ -172,7 +172,7 @@ async def test_tenant_reminders(api, make, join, clock, sent):
     await tick(clock, "2027-01-05 18:00")  # сервер включился поздно
     assert "Сегодня день оплаты" in got()[-1]
     await tick(clock, "2027-01-08 10:00")
-    assert "Просрочка 3 дня" in got()[-1]
+    assert "просрочка 3 дня" in got()[-1]
 
 
 async def test_uzbek_and_own_remind_days(api, make, join, clock, sent):
@@ -297,3 +297,57 @@ async def test_document_two_sides(tg, api, clock, monkeypatch):
     await api(OWNER, "GET", url + "back", 404)
     monkeypatch.setattr(vault.config, "vault_key", "")
     await api(OWNER, "GET", url + "front", 503)
+
+
+async def test_tenant_sees_dates_not_sums(api, make, join, clock, sent):
+    x = await make()
+    await join(AZIZ)
+    for at in ("2027-01-02 10:00", "2027-01-05 10:00", "2027-01-08 10:00"):
+        await tick(clock, at)
+    await api(OWNER, "POST", f"/leases/{x['id']}/payments", 201, json={"amount": 1_000_000})
+    mine = [m.replace("\u00a0", " ") for i, m, _ in sent if i == AZIZ]
+    assert any("5 января" in m for m in mine) and any("Сегодня день оплаты" in m for m in mine) and any("просрочка 3 дня" in m for m in mine)
+    assert not any("000" in m for m in mine)
+    view = str(await api(AZIZ, "GET", "/tenant"))
+    assert "4500000" not in view and "3500000" not in view and "1000000" not in view
+
+
+async def test_pay_day_without_price(api, make, join, clock, sent):
+    await make(price=0, pay_day=5)
+    await join(AZIZ)
+    assert (await api(AZIZ, "GET", "/tenant"))["leases"][0] | {"next_due": "2027-01-05", "can_claim": False} == (await api(AZIZ, "GET", "/tenant"))["leases"][0]
+    await tick(clock, "2027-01-02 10:00")
+    await tick(clock, "2027-01-05 10:00")
+    mine = [m for i, m, _ in sent if i == AZIZ]
+    assert sum("день оплаты аренды" in m for m in mine) == 2
+
+
+async def test_low_balance_once_a_day(api, make, join, clock, sent):
+    from app.db import Session
+    from app.models import Flat
+    x = await make()
+    await join(AZIZ)
+
+    async def put(amount, at):
+        async with Session() as s:
+            (await s.get(Flat, x["flat_id"])).balances = {"electricity": {"amount": amount, "at": at}}
+            await s.commit()
+
+    def low():
+        return [m.replace("\u00a0", " ") for i, m, _ in sent if i == AZIZ and "Пополните" in m]
+    await put(60_000, "2027-01-02T09:00+05:00")
+    await tick(clock, "2027-01-02 10:00")
+    assert low() == []
+    await put(30_000, "2027-01-02T10:30+05:00")
+    for at in ("2027-01-02 10:31", "2027-01-02 18:00"):
+        await tick(clock, at)
+    assert len(low()) == 1 and "свет: осталось <b>30 000 сум</b> (2 января)" in low()[0]
+    assert (await api(AZIZ, "GET", "/tenant"))["leases"][0]["low"] == ["electricity"]
+    await put(-5_000, "2027-01-03T08:00+05:00")
+    await tick(clock, "2027-01-03 10:00")
+    assert len(low()) == 2 and "долг <b>5 000 сум</b>" in low()[1]
+    assert any(i == OWNER and "Чиланзар, свет: долг" in m for i, m, _ in sent)
+    await tick(clock, "2027-01-07 10:00")  # баланс старый: арендатор мог уже пополнить
+    assert len(low()) == 2
+    cfg = await api(OWNER, "GET", "/settings")
+    assert (await api(OWNER, "PUT", "/settings", json=cfg | {"bill_low": 0}))["bill_low"] == 0

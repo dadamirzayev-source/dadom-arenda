@@ -15,11 +15,12 @@ from .db import Session
 from .models import Flat, Lease, Notice, Reminder
 from .notify import B, app_button, kb
 from .logic import next_time
-from .service import (claimed, free_flats, get_settings, leases, loan_left, loans, now, owner_lang, reminders, state,
+from .service import (claimed, free_flats, get_settings, leases, loan_left, loans, low_bills, now, owner_lang, pay_date, reminders, state,
                       today)
 from .texts import day, days, money, t
 
 CONTRACT_DAYS = (30, 7, 1)
+FRESH = 3  # дней: по более старому балансу арендатора не беспокоим
 
 
 async def once(s: AsyncSession, key: str, tg_id: int, text: str, markup=None) -> None:
@@ -31,20 +32,26 @@ async def once(s: AsyncSession, key: str, tg_id: int, text: str, markup=None) ->
         await asyncio.sleep(0.05)  # Telegram ограничивает частоту сообщений
 
 
-def tenant_messages(x: Lease, d: date):
-    """Что сегодня нужно написать арендатору: (ключ, текст, кнопка)."""
+def bill_rows(bills: dict, lang: str, d: date) -> list[str]:
+    return [f"{t(lang, 'bill_' + k)}: {t(lang, 'bill_debt' if b['amount'] < 0 else 'bill_left', sum=money(abs(b['amount']), 'UZS', lang))}"
+            f" ({day(date.fromisoformat(b['at'][:10]), lang, d)})" for k, b in bills.items()]
+
+
+def tenant_messages(x: Lease, d: date, bill_low: int):
+    """Что сегодня нужно написать арендатору: (ключ, текст, кнопка). Сумму аренды не пишем, только дату."""
     u, b = x.tenant, state(x)
-    def sum_(n): return money(n, x.currency, u.lang)
     flat = x.flat.title
     pay = kb([B(text=t(u.lang, "i_paid"), callback_data=f"claim:{x.id}")], [app_button(u.lang)])
+    due = pay_date(x)
     if not claimed(x):
         if b.overdue_days > 0:
-            yield "overdue", t(u.lang, "overdue", sum=sum_(b.debt), days=days(b.overdue_days, u.lang), flat=flat), pay
-        elif b.debt:
-            yield "today", t(u.lang, "today", sum=sum_(b.debt), flat=flat), pay
-        elif b.next_due and (b.next_due - d).days == u.remind_days:
-            yield "soon", t(u.lang, "soon", days=days(u.remind_days, u.lang), sum=sum_(b.next_amount),
-                            date=day(b.next_due, u.lang, d), flat=flat), None
+            yield "overdue", t(u.lang, "overdue", date=day(b.overdue_since, u.lang, d), days=days(b.overdue_days, u.lang), flat=flat), pay
+        elif b.debt or due == d:
+            yield "today", t(u.lang, "today", flat=flat), pay if b.debt else None
+        elif due and (due - d).days == u.remind_days:
+            yield "soon", t(u.lang, "soon", days=days(u.remind_days, u.lang), date=day(due, u.lang, d), flat=flat), None
+    if low := low_bills(x.flat, bill_low, FRESH):
+        yield "bills", t(u.lang, "bill_low", rows="@", flat=flat).replace("@", "\n".join(bill_rows(low, u.lang, d)), 1), kb([app_button(u.lang)])
     if x.end:
         left = (x.end - d).days
         ask = kb([B(text=t(u.lang, "ask_renew"), callback_data=f"renew:{x.id}")])
@@ -54,7 +61,7 @@ def tenant_messages(x: Lease, d: date):
             yield "contract", t(u.lang, "contract_today", flat=flat), ask
 
 
-async def digest(s: AsyncSession, lang: str, on: dict[str, bool]) -> str:
+async def digest(s: AsyncSession, lang: str, on: dict[str, bool], bill_low: int = 0) -> str:
     """Сводка отцу. on: какие разделы он включил."""
     d = today()
     every = await leases(s)
@@ -99,9 +106,8 @@ async def digest(s: AsyncSession, lang: str, on: dict[str, bool]) -> str:
         (x for x in active if x.end and (x.end - d).days <= 30), key=lambda x: x.end)])
     add("tasks", "d_tasks", tasks)
     add("loans", "d_loans", owed)
-    add("bills", "d_bills", [f"{t(lang, 'flat_row', flat=f.title)}, {t(lang, 'bill_' + k)}: <b>{money(-b['amount'], 'UZS', lang)}</b> ({day(date.fromisoformat(b['at'][:10]), lang, d)})"
-                             for f in await s.scalars(select(Flat).where(~Flat.archived).order_by(Flat.id))
-                             for k, b in f.balances.items() if b["amount"] < 0])
+    add("bills", "d_bills", [f"{t(lang, 'flat_row', flat=f.title)}, {row}" for f in await s.scalars(select(Flat).where(~Flat.archived).order_by(Flat.id))
+                             for row in bill_rows(low_bills(f, bill_low), lang, d)])
     calm = not parts
     add("free", "d_free", [t(lang, "flat_row", flat=f.title) for f in await free_flats(s)])
     if on.get("debt", True):
@@ -140,7 +146,7 @@ async def tick() -> None:
         key = f"digest:{d}"
         if clock >= cfg["digest_time"] and not await s.get(Notice, key):
             lang = await owner_lang(s)
-            text = await digest(s, lang, cfg["sections"])
+            text = await digest(s, lang, cfg["sections"], cfg["bill_low"])
             await s.commit()
             await once(s, key, config.owner_id, text, kb([app_button(lang)]))
         if clock >= "04:00" and not await s.get(Notice, f"clean:{d}"):
@@ -149,7 +155,7 @@ async def tick() -> None:
             await s.commit()
         if clock >= cfg["tenant_time"]:
             for x in await leases(s, Lease.status == "active", Lease.tenant_id.is_not(None)):
-                for kind, text, markup in tenant_messages(x, d):
+                for kind, text, markup in tenant_messages(x, d, cfg["bill_low"]):
                     await once(s, f"{kind}:{x.id}:{d}", x.tenant.tg_id, text, markup)
             await s.commit()
 

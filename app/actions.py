@@ -4,7 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from . import notify
 from .models import Lease, Payment
-from .service import claimed, leases, link_by_phone, log, one_lease, owner_lang, state, to_pay, today
+from .service import claimed, leases, link_by_phone, log, one_lease, owner_lang, pay_date, state, to_pay, today
 from .texts import day, money, t
 
 
@@ -43,7 +43,7 @@ async def settle(s: AsyncSession, payment_id: int, by: int, amount: int | None =
         await notify.paid_to_tenant(lease.tenant, lease, p.amount, state(lease).debt)
     elif lease.tenant:
         u = lease.tenant
-        await notify.send(u.tg_id, t(u.lang, "refused", sum=money(p.amount, lease.currency, u.lang)))
+        await notify.send(u.tg_id, t(u.lang, "refused"))
     return p
 
 
@@ -81,9 +81,8 @@ async def announce_links(s: AsyncSession, found: list[Lease]) -> None:
     lang = await owner_lang(s)
     for lease in found:
         u = lease.tenant
-        b = state(lease)
-        line = t(u.lang, "next", date=day(b.next_due, u.lang, today()),
-                 sum=money(b.next_amount, lease.currency, u.lang)) if b.next_due else ""
+        due = pay_date(lease)
+        line = t(u.lang, "next", date=day(due, u.lang, today())) if due else ""
         await notify.linked(lease, lang, line)
 
 

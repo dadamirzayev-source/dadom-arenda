@@ -17,7 +17,7 @@ from .db import get_session
 from .logic import guess_currency, normalize_phone
 from .models import Cabinet, Flat, Lease, Meter, Payment, Reminder, User
 from .service import (add_charges, claimed, free_flats, get_settings, leases, loan_left, loans, log, one_lease,
-                      owner_lang, paid, reminders, save_settings, state, to_pay, today)
+                      low_bills, owner_lang, paid, pay_date, reminders, save_settings, state, to_pay, today)
 from .views import loan_out, reminder_out
 from .texts import day, money, t
 from .vault import vault
@@ -112,6 +112,7 @@ class SettingsIn(BaseModel):
     tenant_time: Time
     phone: str = ""
     sections: dict[str, bool]
+    bill_low: int = Field(50_000, ge=0, le=10**9)
 
 
 # ---------- что уходит ----------
@@ -143,15 +144,14 @@ def flat_out(f: Flat) -> dict:
     return dict(id=f.id, title=f.title, address=f.address, cadastre=f.cadastre, note=f.note, accounts=f.accounts, balances=f.balances, photo=f.photo)
 
 
-def tenant_out(x: Lease) -> dict:
-    """Арендатору: что и когда платить, номера и балансы коммуналки. Без кадастра, примечаний и условий договора."""
+def tenant_out(x: Lease, bill_low: int) -> dict:
+    """Арендатору: когда платить, номера и балансы коммуналки. Без сумм аренды, кадастра, примечаний и условий договора."""
     b = state(x)
-    c = claimed(x)
     return dict(id=x.id, flat=x.flat.title, address=x.flat.address, accounts=x.flat.accounts, balances=x.flat.balances,
-                currency=x.currency, debt=b.debt, overdue_days=b.overdue_days,
-                overdue_since=b.overdue_since, next_due=b.next_due, next_amount=b.next_amount, to_pay=to_pay(x),
-                claim=pay_out(c) if c else None, meters=[meter_out(m) for m in x.meters if m.stage == "in"],
-                payments=[pay_out(p) for p in x.payments if p.status in ("confirmed", "rejected")][:12])
+                low=list(low_bills(x.flat, bill_low)), debt=b.debt > 0, overdue_days=b.overdue_days,
+                overdue_since=b.overdue_since, next_due=pay_date(x), can_claim=to_pay(x) > 0, claim=claimed(x) is not None,
+                meters=[meter_out(m) for m in x.meters if m.stage == "in"],
+                payments=[dict(id=p.id, paid_on=p.paid_on, status=p.status) for p in x.payments if p.status in ("confirmed", "rejected")][:12])
 
 
 def totals(pairs) -> dict:
@@ -340,7 +340,7 @@ async def lease_edit(lease_id: int, body: LeaseEdit, w: Boss, s: S):
     x = await need_lease(s, lease_id, Lease.status == "active")
     if body.end and body.end < x.start:
         raise HTTPException(422, "dates")
-    before = (x.end, x.price)
+    before = (x.end, x.pay_day)
     data = body.model_dump()
     data["pay_day"] = body.pay_day or x.pay_day
     data["tenant_name"] = body.tenant_name or t(w.user.lang, "no_name")
@@ -369,9 +369,9 @@ async def lease_edit(lease_id: int, body: LeaseEdit, w: Boss, s: S):
     if x.tenant_id is None:
         if x.tenant_phone and (known := await s.scalar(select(User).where(User.phone == x.tenant_phone))):
             await actions.try_link(s, known)
-    elif x.price and before != (x.end, x.price):
+    elif before != (x.end, x.pay_day):
         u = x.tenant
-        await notify.send(u.tg_id, t(u.lang, "renewed", flat=x.flat.title, sum=money(x.price, x.currency, u.lang),
+        await notify.send(u.tg_id, t(u.lang, "renewed", flat=x.flat.title, pay_day=x.pay_day,
                                      until=day(x.end, u.lang) if x.end else t(u.lang, "open_ended")))
     out = lease_out(await need_lease(s, lease_id), True)
     await s.commit()
@@ -529,9 +529,10 @@ def mine(w: Who):
 
 @api.get("/tenant")
 async def tenant(w: Me, s: S):
-    rows = [tenant_out(x) for x in await leases(s, *mine(w))]
+    cfg = await get_settings(s)
+    rows = [tenant_out(x, cfg["bill_low"]) for x in await leases(s, *mine(w))]
     await s.commit()
-    return dict(leases=rows, owner_phone=(await get_settings(s))["phone"] if rows else "")
+    return dict(leases=rows, owner_phone=cfg["phone"] if rows else "")
 
 
 @api.post("/tenant/{lease_id}/claim", status_code=201)

@@ -68,9 +68,9 @@ async def claim_to_owner(p: Payment, lease: Lease, lang: str) -> None:
 async def paid_to_tenant(tenant: User | None, lease: Lease, amount: int, debt: int) -> None:
     if not tenant:
         return
-    text = t(tenant.lang, "paid", sum=money(amount, lease.currency, tenant.lang))
+    text = t(tenant.lang, "paid")
     if debt:
-        text += "\n" + t(tenant.lang, "still_debt", sum=money(debt, lease.currency, tenant.lang))
+        text += "\n" + t(tenant.lang, "still_debt")
     await send(tenant.tg_id, text)
 
 
