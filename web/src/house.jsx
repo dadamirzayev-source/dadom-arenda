@@ -4,7 +4,7 @@ import { api } from './lib.js';
 // Фото закрыто авторизацией, поэтому загружается запросом, а не обычной ссылкой
 const loaded = new Map();
 
-export function FlatPic({ id, photo, on }) {
+export function FlatPic({ id, photo }) {
   const [src, setSrc] = useState(loaded.get(photo));
   useEffect(() => {
     if (!photo) { setSrc(undefined); return undefined; }
@@ -17,21 +17,19 @@ export function FlatPic({ id, photo, on }) {
     }, () => {});
     return () => { live = false; };
   }, [id, photo]);
-  return photo && src ? <img className="pic" src={src} alt="" /> : <span className="pic"><House on={on} /></span>;
+  return photo && src ? <img className="pic" src={src} alt="" /> : <span className="pic"><House /></span>;
 }
 
-/* Домик квартиры без фото, у всех одинаковый. У свободной квартиры серый, окна тёмные */
-export function House({ on = true }) {
-  const color = on ? '#d9583b' : '#7f8aa8';
-  const glass = on ? '#ffb52e' : '#4a5673';
+/* Домик квартиры без фото: цветной и одинаковый у всех. Свободна или сдана, видно по надписи */
+export function House() {
   return (
     <svg viewBox="0 0 64 64" aria-hidden="true" className="house">
-      <rect width="64" height="64" rx="14" fill={color} />
-      <path d="M8 32L32 12l24 20z" fill={on ? '#ffe2a6' : '#c9d0e2'} />
+      <rect width="64" height="64" rx="14" fill="#d9583b" />
+      <path d="M8 32L32 12l24 20z" fill="#ffe2a6" />
       <rect x="14" y="31" width="36" height="23" fill="#fff" />
-      <rect x="19" y="36" width="8" height="8" rx="1" fill={glass} />
-      <rect x="37" y="36" width="8" height="8" rx="1" fill={glass} />
-      <rect x="29" y="42" width="6" height="12" fill={color} />
+      <rect x="19" y="36" width="8" height="8" rx="1" fill="#ffb52e" />
+      <rect x="37" y="36" width="8" height="8" rx="1" fill="#ffb52e" />
+      <rect x="29" y="42" width="6" height="12" fill="#d9583b" />
     </svg>
   );
 }

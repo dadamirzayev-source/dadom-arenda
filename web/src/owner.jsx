@@ -58,8 +58,8 @@ export function Home() {
   const short = (iso) => `${parts(iso)[2]} ${SHORT[t.lang][parts(iso)[1] - 1]}`;
   const badge = (x) => (x.overdue_days ? ['bad', t.overdue(t.days(x.overdue_days))] : x.debt ? ['pay', t.payOn(t.today)] : ['', x.next_due ? t.payOn(short(x.next_due)) : t.leased]);
   const cards = [
-    ...active.map((x) => ({ id: x.flat_id, title: x.flat, photo: x.photo, on: true, who: x.tenant_name, badge: badge(x) })),
-    ...data.free.map((f) => ({ id: f.id, title: f.title, photo: f.photo, on: false, badge: ['free', t.free] })),
+    ...active.map((x) => ({ id: x.flat_id, title: x.flat, photo: x.photo, who: x.tenant_name, badge: badge(x) })),
+    ...data.free.map((f) => ({ id: f.id, title: f.title, photo: f.photo, badge: ['free', t.free] })),
   ];
   const owes = data.debt.UZS || data.debt.USD;
   return (
@@ -81,7 +81,7 @@ export function Home() {
         <div className={few ? 'homes' : 'homes many'}>
           {cards.map((c) => (
             <button type="button" className="home" key={c.id} onClick={() => go('flat', { id: c.id })}>
-              <FlatPic id={c.id} photo={c.photo} on={c.on} />
+              <FlatPic id={c.id} photo={c.photo} />
               <span className="info"><strong>{c.title}</strong>{c.who && <small>{c.who}</small>}<span className={`badge ${c.badge[0]}`}>{c.badge[1]}</span></span>
               <Icon k="next" />
             </button>
@@ -129,7 +129,7 @@ export function Flats() {
             const x = f.lease;
             return (
               <button type="button" className="card" key={f.id} onClick={() => go('flat', { id: f.id })}>
-                <FlatPic id={f.id} photo={f.photo} on={!!x} />
+                <FlatPic id={f.id} photo={f.photo} />
                 <div><strong>{f.title}</strong>
                   {x ? (
                     <><span>{x.tenant_name}</span><small>{x.end ? `${t.until}: ${t.date(x.end)}` : t.openEnded}</small>
@@ -198,7 +198,7 @@ export function FlatPage({ id }) {
   const stages = x ? [['in', t.metersIn], ['out', t.metersOut]].map(([s, name]) => [s, name, x.meters.filter((m) => m.stage === s)]) : [];
   return (
     <>
-      <header className="hero"><button type="button" className="quiet" style={{ color: '#dbe3ff', padding: 0 }} onClick={() => go('flats')}>‹ {t.flats}</button><div className="named"><FlatPic id={f.id} photo={f.photo} on={!!x} /><div><h1>{f.title}</h1>{f.address && <p>{f.address}</p>}</div></div></header>
+      <header className="hero"><button type="button" className="quiet" style={{ color: '#dbe3ff', padding: 0 }} onClick={() => go('flats')}>‹ {t.flats}</button><div className="named"><FlatPic id={f.id} photo={f.photo} /><div><h1>{f.title}</h1>{f.address && <p>{f.address}</p>}</div></div></header>
       {x && (
         <div className="tenant">
           <div className="who"><div><strong>{x.tenant_name}</strong>{x.tenant_phone && <>{phoneView(x.tenant_phone)}<br /></>}{x.connected ? t.connected : t.notConnected}</div>
