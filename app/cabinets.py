@@ -3,7 +3,7 @@
 from datetime import timedelta
 from typing import Annotated, Literal
 
-from cryptography.fernet import Fernet, InvalidToken
+from cryptography.fernet import InvalidToken
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import delete, or_, select
@@ -13,6 +13,7 @@ from .api import Boss, S
 from .config import config
 from .models import Cabinet, Flat
 from .service import log
+from .vault import vault
 
 cabinet_api = APIRouter(prefix="/api/cabinets")
 # Какие кабинеты приложение умеет читать. Остальные добавим, когда увидим их страницы
@@ -20,12 +21,6 @@ Kind = Literal["electricity"]
 EVERY, RETRY, AGAIN = timedelta(hours=20), timedelta(hours=1), timedelta(minutes=2)
 # После отказа сами не повторяем: несколько неверных паролей подряд могут закрыть кабинет
 STOP = ("login", "account")
-
-
-def vault() -> Fernet:
-    if not config.vault_key:
-        raise HTTPException(503, "vault")
-    return Fernet(config.vault_key)
 
 
 def cabinet_out(c: Cabinet) -> dict:

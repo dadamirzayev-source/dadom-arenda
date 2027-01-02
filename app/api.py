@@ -1,8 +1,9 @@
 from datetime import date
 from typing import Annotated, Literal
 
+from cryptography.fernet import InvalidToken
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
@@ -19,6 +20,7 @@ from .service import (add_charges, claimed, free_flats, get_settings, leases, lo
                       owner_lang, paid, reminders, save_settings, state, to_pay, today)
 from .views import entries, entry_out, loan_out, reminder_out
 from .texts import day, money, t
+from .vault import vault
 
 api = APIRouter(prefix="/api")
 S = Annotated[AsyncSession, Depends(get_session)]
@@ -134,7 +136,7 @@ def lease_out(x: Lease, full: bool = False) -> dict:
                overdue_since=b.overdue_since, overdue_days=b.overdue_days, next_due=b.next_due,
                next_amount=b.next_amount, claim=pay_out(c) if c else None)
     if full:
-        out |= dict(note=x.note, meters=[meter_out(m) for m in x.meters], paid=paid(x),
+        out |= dict(note=x.note, document=dict(front=bool(x.doc_front), back=bool(x.doc_back)), meters=[meter_out(m) for m in x.meters], paid=paid(x),
                     payments=[pay_out(p) for p in x.payments if p.status != "cancelled"][:36])
     return out
 
@@ -436,6 +438,48 @@ async def pays(w: Boss, s: S):
                            .order_by(Payment.paid_on.desc(), Payment.id.desc()).limit(100))
     return [pay_out(p) | dict(lease_id=p.lease_id, flat_id=p.lease.flat_id, flat=p.lease.flat.title,
                               tenant_name=p.lease.tenant_name, currency=p.lease.currency) for p in rows]
+
+
+Side = Literal["front", "back"]
+
+
+async def _set_document(s, x: Lease, side: str, name: str | None, by: int) -> dict:
+    old = getattr(x, "doc_" + side)
+    setattr(x, "doc_" + side, name)
+    log(s, by, "document_saved" if name else "document_deleted", lease=x.id, side=side)
+    await s.commit()
+    if old:
+        (photos.FOLDER / old).unlink(missing_ok=True)
+    return {"ok": True}
+
+
+@api.put("/leases/{lease_id}/document/{side}")
+async def document_put(lease_id: int, side: Side, w: Boss, s: S, photo: Annotated[UploadFile, File()]):
+    x = await need_lease(s, lease_id)
+    key = vault()
+    try:
+        raw = await photos.shrink(await photo.read(photos.MAX_BYTES + 1), 2000)
+    except ValueError:
+        raise HTTPException(422, "photo_bad")
+    return await _set_document(s, x, side, photos.write(key.encrypt(raw), "enc"), w.user.tg_id)
+
+
+@api.get("/leases/{lease_id}/document/{side}")
+async def document_get(lease_id: int, side: Side, w: Boss, s: S):
+    """Только отцу и программисту. Телефон фото у себя не сохраняет."""
+    name = getattr(await need_lease(s, lease_id), "doc_" + side)
+    if not name or not (photos.FOLDER / name).exists():
+        raise HTTPException(404, "not_found")
+    try:
+        raw = vault().decrypt((photos.FOLDER / name).read_bytes())
+    except InvalidToken:
+        raise HTTPException(503, "vault")
+    return Response(raw, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
+@api.delete("/leases/{lease_id}/document/{side}")
+async def document_del(lease_id: int, side: Side, w: Boss, s: S):
+    return await _set_document(s, await need_lease(s, lease_id), side, None, w.user.tg_id)
 
 
 @api.post("/leases/{lease_id}/meters", status_code=201)

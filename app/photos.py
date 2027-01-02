@@ -21,6 +21,13 @@ def _save(raw: bytes, side: int) -> str:
     return name
 
 
+def write(data: bytes, kind: str) -> str:
+    name = f"{uuid.uuid4().hex}.{kind}"
+    FOLDER.mkdir(parents=True, exist_ok=True)
+    (FOLDER / name).write_bytes(data)
+    return name
+
+
 async def shrink(raw: bytes, side: int) -> bytes:
     """Уменьшенный снимок в памяти, на диск не попадает."""
     def work():

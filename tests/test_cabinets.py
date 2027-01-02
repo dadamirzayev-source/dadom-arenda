@@ -2,7 +2,7 @@
 import pytest
 from sqlalchemy import select
 
-from app import cabinets
+from app import vault
 from app.db import Session
 from app.jobs import digest
 from app.models import Cabinet
@@ -84,6 +84,6 @@ async def test_limits(api, phone, monkeypatch):
     assert await phone("/next") is None
     async with Session() as s:
         assert not (await s.scalars(select(Cabinet))).all()
-    monkeypatch.setattr(cabinets.config, "vault_key", "")
+    monkeypatch.setattr(vault.config, "vault_key", "")
     b = await flat(api, "Б")
     await api(OWNER, "PUT", f"/cabinets/{b}/electricity", 503, json=KEY)

@@ -59,6 +59,9 @@ class Lease(Base):
     registered: Mapped[bool] = mapped_column(default=False)
     registered_until: Mapped[date | None] = mapped_column(Date)
     note: Mapped[str] = mapped_column(Text, default="")
+    # Фото документа арендатора с двух сторон, файлы зашифрованы
+    doc_front: Mapped[str | None] = mapped_column(String(80))
+    doc_back: Mapped[str | None] = mapped_column(String(80))
     status: Mapped[str] = mapped_column(String(10), default="active")  # active | ended
     ended_on: Mapped[date | None] = mapped_column(Date)
     deposit_returned: Mapped[int | None] = mapped_column(BigInteger)

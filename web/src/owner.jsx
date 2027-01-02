@@ -6,6 +6,7 @@ import { Calm, Icon, Logo, Skyline } from './icons.jsx';
 import building from './img/building.webp';
 import { Phones } from './login.jsx';
 import { Bills } from './cabinets.jsx';
+import { Document, DocumentDraft, sendDocument } from './document.jsx';
 
 export const Sums = ({ v, empty }) => {
   const { t } = useApp();
@@ -216,6 +217,7 @@ export function FlatPage({ id }) {
         {x?.claim && <button type="button" className="tip" style={{ textAlign: 'left' }} onClick={() => go('claim', { id: x.claim.id })}><b>{t.claims(x.tenant_name)}</b><br />{t.money(x.claim.amount, x.currency)}</button>}
         {!x && <button type="button" className="main" onClick={() => go('rent', { flat: f })}>{t.rent}</button>}
         {(f.cadastre || accounts.length > 0) && <section><h2>{t.accounts}</h2>{f.cadastre && <CopyRow k={t.cadastre} v={f.cadastre} />}{accounts.map((k) => <CopyRow key={k} k={t[k]} v={f.accounts[k]} />)}{x && <small>{t.tenantSees}</small>}</section>}
+        {x && <section><h2>{t.doc}</h2><Document x={x} reload={reload} /></section>}
         <Bills f={f} reload={reload} />
         {x && (
           <section><h2>{t.meters}</h2>
@@ -250,6 +252,7 @@ export function FlatPage({ id }) {
               {h.debt > 0 && <button type="button" className="soft" style={{ width: '100%', marginTop: 8 }} onClick={() => setSheet({ pay: h })}>{t.received}</button>}
               <Meters list={h.meters} />
               {h.payments.filter((p) => p.status === 'confirmed').map((p) => <Row key={p.id} k={`${t.date(p.paid_on)}${p.source === 'deposit' ? `, ${t.fromDeposit}` : ''}`} v={t.money(p.amount, h.currency)} />)}
+              <Document x={h} reload={reload} past />
               {h.note && <p>{h.note}</p>}
             </details>
           ))}</section>
@@ -295,6 +298,7 @@ export function LeaseForm({ flat, lease }) {
   const [open, setOpen] = useState(lease ? !lease.end : false);
   const [manual, setManual] = useState(null);
   const [meters, setMeters] = useState({});
+  const [doc, setDoc] = useState({});
   const [bad, setBad] = useState(false);
   const put = (k) => (v) => set((o) => ({ ...o, [k]: v }));
   // Валюту можно выбрать, пока по договору не было ни цены, ни оплат
@@ -312,9 +316,11 @@ export function LeaseForm({ flat, lease }) {
     if (lease) { await api(`/leases/${lease.id}`, { method: 'PATCH', body }); say(t.saved); back(); return; }
     const r = await api(`/flats/${flat.id}/lease`, { method: 'POST', body });
     const failed = await sendMeters(r.id, 'in', meters);
-    if (failed) say(t.metersFailed, true);
+    const sent = await sendDocument(r.id, doc);
     if (r.tenant_phone) swap('invite', { id: flat.id, name: r.tenant_name, fresh: true });
-    else { swap('flat', { id: flat.id }); if (!failed) say(t.saved); }
+    else { swap('flat', { id: flat.id }); if (!failed && sent) say(t.saved); }
+    if (!sent) say(t.docFailed, true);
+    if (failed) say(t.metersFailed, true);
   };
   return (
     <>
@@ -323,6 +329,7 @@ export function LeaseForm({ flat, lease }) {
         <p className="tip">{lease ? t.editLeaseHint : t.rentAny}</p>
         <Input label={t.name} value={f.tenant_name} set={put('tenant_name')} maxLength={200} />
         <Input label={t.phone} hint={lease?.tenant_phone && digits !== lease.tenant_phone ? t.phoneWarn : t.phoneHint} error={bad && wrong.phone} type="tel" value={f.tenant_phone} set={put('tenant_phone')} />
+        {!lease && <DocumentDraft draft={doc} set={setDoc} />}
         <div className="field"><label>{t.term}</label><Pick label={t.term} value={open} set={setOpen} options={[[false, t.fixed], [true, t.open]]} /></div>
         <div className={lease || open ? '' : 'two'}>
           {!lease && <Input label={t.start} type="date" value={f.start} set={(v) => set((o) => ({ ...o, start: v, end: v && o.end === (o.start && addYear(o.start)) ? addYear(v) : o.end, pay_day: v && num(o.pay_day) === parts(o.start || v)[2] ? parts(v)[2] : o.pay_day }))} />}

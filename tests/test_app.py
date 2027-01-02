@@ -269,3 +269,31 @@ async def test_rent_with_empty_fields(tg, api, clock):
     assert (x["debt"], x["currency"], x["next_due"]) == (3_000_000, "UZS", "2027-04-01")
     x = await api(OWNER, "PATCH", f"/leases/{x['id']}", json={"tenant_name": "Азиз", "tenant_phone": "901234567", "price": 3_000_000, "currency": "USD"})
     assert x["currency"] == "UZS"
+
+
+async def test_document_two_sides(tg, api, clock, monkeypatch):
+    from app import vault
+    f = await api(OWNER, "POST", "/flats", 201, json={"title": "А"})
+    x = await api(OWNER, "POST", f"/flats/{f['id']}/lease", 201, json={})
+    assert x["document"] == {"front": False, "back": False}
+    buf = io.BytesIO()
+    Image.new("RGB", (3000, 2000), "tan").save(buf, "JPEG")
+    url = f"/leases/{x['id']}/document/"
+    shot = {"photo": ("a.jpg", buf.getvalue())}
+    before = set(photos.FOLDER.glob("*.enc"))
+    await api(OWNER, "PUT", url + "front", files=shot)
+    await api(OWNER, "PUT", url + "front", files=shot)  # замена не оставляет старый файл
+    await api(OWNER, "PUT", url + "back", files=shot)
+    files = set(photos.FOLDER.glob("*.enc")) - before
+    assert len(files) == 2 and not any(p.read_bytes().startswith(b"\xff\xd8") for p in files)
+    assert Image.open(io.BytesIO(await api(OWNER, "GET", url + "front"))).size == (2000, 1333)
+    await api(AZIZ, "GET", url + "front", 403)
+    await api(OWNER, "PUT", url + "front", 422, files={"photo": ("a.jpg", b"text")})
+    await api(OWNER, "PUT", url + "left", 422, files=shot)
+    await api(OWNER, "POST", f"/leases/{x['id']}/end", json={"returned": 0})
+    await api(OWNER, "DELETE", url + "back")
+    h = (await api(OWNER, "GET", f"/flats/{f['id']}"))["history"][0]
+    assert h["document"] == {"front": True, "back": False}
+    await api(OWNER, "GET", url + "back", 404)
+    monkeypatch.setattr(vault.config, "vault_key", "")
+    await api(OWNER, "GET", url + "front", 503)
