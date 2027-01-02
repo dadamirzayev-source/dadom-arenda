@@ -114,7 +114,7 @@ class Meter(Base):
 
 
 class Entry(Base):
-    """Приход или расход, не связанный с оплатой аренды арендатором."""
+    """Приход и расход. Учёт убран из программы, прежние записи остались в базе."""
     __tablename__ = "entries"
     id: Mapped[int] = mapped_column(primary_key=True)
     kind: Mapped[str] = mapped_column(String(3))  # in | out

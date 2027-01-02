@@ -232,11 +232,6 @@ export function FlatPage({ id }) {
           {f.reminders.map((r) => <button type="button" className="row tap" key={r.id} onClick={() => go('reminder', { item: r })}><span>{r.text}</span><b className={r.sent ? 'red' : ''}>{r.sent ? t.undone : `${t.date(r.date)}, ${r.time}`}</b></button>)}
           <button type="button" className="soft wide" onClick={() => go('reminder', { flat: f })}><Icon k="bell" s={22} />{t.addReminder}</button>
         </section>
-        <section><h2>{t.spent}</h2>
-          {!f.entries.length && <p style={{ color: 'var(--soft)' }}>{t.noRecords}</p>}
-          {f.entries.map((e) => <div className="row" key={e.id}><span>{t['c_' + e.category]}<small>{[t.date(e.on), e.note].filter(Boolean).join(', ')}</small></span><b className={e.kind === 'out' ? 'red' : 'blue'}>{e.kind === 'out' ? '− ' : '+ '}{t.money(e.amount, e.currency)}</b></div>)}
-          <button type="button" className="soft wide" onClick={() => go('entry', { kind: 'out', flat: f })}>{t.addExpense}</button>
-        </section>
         {x?.note && <section><h2>{t.note}</h2><p style={{ whiteSpace: 'pre-line' }}>{x.note}</p></section>}
         {f.note && <section><h2>{t.note}</h2><p style={{ whiteSpace: 'pre-line' }}>{f.note}</p></section>}
         {x && (

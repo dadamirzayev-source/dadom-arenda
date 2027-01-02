@@ -15,10 +15,10 @@ from .auth import Who, staff, who
 from .config import config
 from .db import get_session
 from .logic import guess_currency, normalize_phone
-from .models import Cabinet, Entry, Flat, Lease, Meter, Payment, Reminder, User
+from .models import Cabinet, Flat, Lease, Meter, Payment, Reminder, User
 from .service import (add_charges, claimed, free_flats, get_settings, leases, loan_left, loans, log, one_lease,
                       owner_lang, paid, reminders, save_settings, state, to_pay, today)
-from .views import entries, entry_out, loan_out, reminder_out
+from .views import loan_out, reminder_out
 from .texts import day, money, t
 from .vault import vault
 
@@ -254,7 +254,6 @@ async def flat_one(flat_id: int, w: Boss, s: S):
     from .cabinets import of_flat
     return flat_out(f) | dict(cabinets=await of_flat(s, flat_id), lease=next((lease_out(x, True) for x in rows if x.status == "active"), None),
                               reminders=[reminder_out(r) for r in await reminders(s, Reminder.flat_id == flat_id)],
-                              entries=[entry_out(e) for e in await entries(s, Entry.flat_id == flat_id)][:20],
                               history=[lease_out(x, True) for x in reversed(rows) if x.status == "ended"])
 
 

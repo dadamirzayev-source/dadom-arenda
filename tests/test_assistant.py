@@ -113,14 +113,14 @@ async def test_draft_works_only_after_yes(api, model):
 
 
 async def test_correction_replaces_draft_and_no_cancels(api, model):
-    model.plan = [use("new_operation", kind="out", amount=500_000, category="repair"), say("ок")]
+    model.plan = [use("new_debt", side="lent", person="Анвар", amount=500_000), say("ок")]
     first = (await ask(api))["drafts"][0]
-    model.plan = [use("new_operation", kind="out", amount=600_000, category="repair", note="кран"), say("ок")]
+    model.plan = [use("new_debt", side="lent", person="Анвар", amount=600_000), say("ок")]
     second = (await ask(api, "нет, шестьсот"))["drafts"][0]
     assert model.seen[-1]["input"][0]["type"] == "user_input" and "600" in second["text"]
     await api(OWNER, "POST", f"/assistant/drafts/{first['id']}/yes", 409)
     await api(OWNER, "POST", f"/assistant/drafts/{second['id']}/no")
-    assert await api(OWNER, "GET", "/ledger") == []
+    assert await api(OWNER, "GET", "/loans") == []
 
 
 async def test_other_drafts(api, make, model, clock):
@@ -143,7 +143,7 @@ async def test_other_drafts(api, make, model, clock):
 
 async def test_wrong_drafts_go_back_to_model(api, model):
     for name, args in (("new_reminder", dict(text="х", date="2026-12-01")), ("new_reminder", dict(text="х", date="завтра")), ("debt_return", dict(loan_id=9, amount=5)),
-                       ("rent_payment", dict(lease_id=9, amount=5)), ("new_operation", dict(kind="out", amount=-5, category="repair")), ("new_operation", dict(kind="out", amount=5, category="repair", flat_id=77))):
+                       ("rent_payment", dict(lease_id=9, amount=5)), ("new_debt", dict(side="lent", person="х", amount=-5)), ("new_operation", dict(kind="out", amount=5, category="repair"))):
         model.plan = [use(name, **args), say("уточните")]
         a = await ask(api)
         assert a["drafts"] == [] and "error" in result(model), name

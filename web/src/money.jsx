@@ -4,7 +4,6 @@ import { Icon } from './icons.jsx';
 import { Sums, Top, sumLoans } from './owner.jsx';
 import { Act, Area, Ask, Field, Input, Money, Pick, Row, Sheet, Wait } from './ui.jsx';
 
-const CATS = { in: ['salary', 'sale', 'other'], out: ['repair', 'utility', 'tax', 'furniture', 'family', 'transport', 'other'] };
 const guess = (n) => ((n || 0) <= 10000 ? 'USD' : 'UZS');
 let lastTab = 'debts'; // после записи возвращаемся на ту же вкладку
 
@@ -28,13 +27,12 @@ function FlatPick({ value, set }) {
 }
 
 export function MoneyPage() {
-  const { t, go } = useApp();
+  const { t } = useApp();
   const [tab, setTab] = useState(lastTab);
   return (
     <>
-      <header className="top stackhead"><h1>{t.cash}</h1>
-        <div className="two"><button type="button" className="plus" onClick={() => go('entry', { kind: 'in' })}>+ {t.income}</button><button type="button" className="minus" onClick={() => go('entry', { kind: 'out' })}>− {t.expense}</button></div></header>
-      <div className="pad"><Pick label={t.cash} value={tab} set={(v) => { lastTab = v; setTab(v); }} options={[['debts', t.debts], ['records', t.records], ['report', t.report]]} />
+      <header className="top"><h1>{t.cash}</h1></header>
+      <div className="pad"><Pick label={t.cash} value={tab} set={(v) => { lastTab = v; setTab(v); }} options={[['debts', t.debts], ['records', t.rentPaid], ['report', t.report]]} />
         {tab === 'debts' ? <Debts /> : tab === 'records' ? <Records /> : <Report />}</div>
     </>
   );
@@ -77,24 +75,13 @@ function Records() {
   const { t, go } = useApp();
   const { data, error, reload } = useLoad('/ledger');
   const pays = useLoad('/payments');
-  const [undo, setUndo] = useState(null);
   if (!data) return <Wait {...{ error, reload }} />;
   const wait = (pays.data || []).filter((p) => p.status === 'claimed');
   return (
     <>
       {wait.length > 0 && <section className="tip"><h2>{t.confirmWait}</h2>{wait.map((p) => <Line key={p.id} name={p.tenant_name} note={`${t.date(p.paid_on)}, ${p.flat}`} sum={t.money(p.amount, p.currency)} onClick={() => go('claim', { id: p.id })} />)}</section>}
-      {!data.length ? <div className="empty"><h2>{t.noRecords}</h2></div> : (
-        <section>{data.map((r) => {
-          const rent = r.type === 'rent';
-          return <Line key={r.key} name={rent ? `${t.c_rent}, ${r.name}` : t['c_' + r.category]} note={[t.date(r.on), r.flat, rent ? r.source === 'deposit' && t.fromDeposit : r.note].filter(Boolean).join(', ')} sumRed={r.kind === 'out'} sum={`${r.kind === 'out' ? '−' : '+'} ${t.money(r.amount, r.currency)}`} onClick={() => (rent ? go('flat', { id: r.flat_id }) : setUndo(r))} />;
-        })}</section>
-      )}
-      {undo && (
-        <Sheet title={t['c_' + undo.category]} close={() => setUndo(null)}>
-          <div><Row k={t.amount} v={t.money(undo.amount, undo.currency)} /><Row k={t.when} v={t.date(undo.on)} />{undo.flat && <Row k={t.flat} v={undo.flat} />}{undo.note && <Row k={t.note} v={undo.note} />}</div>
-          <small>{t.cancelRecord}</small>
-          <Act className="danger" run={async () => { await api(`/entries/${undo.id}`, { method: 'DELETE' }); setUndo(null); reload(); }}>{t.undo}</Act>
-        </Sheet>
+      {!data.length ? <div className="empty"><h2>{t.noPayments}</h2></div> : (
+        <section>{data.map((r) => <Line key={r.id} name={r.name} note={[t.date(r.on), r.flat, r.source === 'deposit' && t.fromDeposit].filter(Boolean).join(', ')} sum={t.money(r.amount, r.currency)} onClick={() => go('flat', { id: r.flat_id })} />)}</section>
       )}
     </>
   );
@@ -104,13 +91,13 @@ const shift = (ym, n) => { const [y, m] = ym.split('-').map(Number); const k = y
 
 function Bars({ months, cur, now }) {
   const { t } = useApp();
-  const max = Math.max(...months.flatMap((m) => [m.in[cur], m.out[cur]]), 1);
+  const max = Math.max(...months.map((m) => m.in[cur]), 1);
   const small = (n) => (cur === 'UZS' ? (n / 1e6).toLocaleString('ru', { maximumFractionDigits: 1 }) : t.digits(n));
   return (
-    <div className="bars" role="img" aria-label={months.map((m) => `${t.month(m.month)}: ${t.came} ${t.money(m.in[cur], cur)}, ${t.went} ${t.money(m.out[cur], cur)}`).join('; ')}>
+    <div className="bars" role="img" aria-label={months.map((m) => `${t.month(m.month)}: ${t.money(m.in[cur], cur)}`).join('; ')}>
       {months.map((m) => (
         <div key={m.month} className={m.month === now ? 'now' : ''}><div className="pairbar">
-          {['in', 'out'].map((k) => <span key={k}><em>{m[k][cur] ? small(m[k][cur]) : ''}</em><i className={k} style={{ height: `${Math.round((m[k][cur] / max) * 110)}px` }} /></span>)}</div>
+          <span><em>{m.in[cur] ? small(m.in[cur]) : ''}</em><i className="in" style={{ height: `${Math.round((m.in[cur] / max) * 110)}px` }} /></span></div>
           <small>{SHORT[t.lang][Number(m.month.slice(5)) - 1]}</small></div>
       ))}
     </div>
@@ -129,20 +116,15 @@ function Report() {
   if (!r || r.month !== month) return <>{bar}<Wait {...{ error, reload }} /></>;
   const any = (v) => v.UZS || v.USD;
   const signed = (v) => ['UZS', 'USD'].filter((c) => v[c]).map((c) => <span key={c} style={{ display: 'block' }}>{v[c] < 0 ? '− ' : ''}{t.money(Math.abs(v[c]), c)}</span>);
-  const usd = r.months.some((m) => m.in.USD || m.out.USD);
-  const uzs = r.months.some((m) => m.in.UZS || m.out.UZS);
-  const list = (v) => Object.entries(v).sort(([, a], [, b]) => b.UZS - a.UZS || b.USD - a.USD).map(([k, sum]) => <Row key={k} k={t['c_' + k]} v={<Sums v={sum} />} />);
+  const usd = r.months.some((m) => m.in.USD);
+  const uzs = r.months.some((m) => m.in.UZS);
   const settled = { UZS: r.lent.UZS + r.rent_debt.UZS - r.borrowed.UZS, USD: r.lent.USD + r.rent_debt.USD - r.borrowed.USD };
   return (
     <>
       {bar}
-      <div className="tenant netcard"><div>{t.net}</div><div className="big">{any(r.net) ? signed(r.net) : t.money(0, 'UZS')}</div>
-        <dl><div><dt>{t.came}</dt><dd><Sums v={r.in} empty={t.no} /></dd></div><div><dt>{t.went}</dt><dd><Sums v={r.out} empty={t.no} /></dd></div></dl></div>
-      {!any(r.in) && !any(r.out) && <p style={{ textAlign: 'center', color: 'var(--soft)' }}>{t.emptyMonth}</p>}
-      {(uzs || usd) && <section>{uzs && <><h2>{t.byMonth}{t.lang === 'uz' ? ' (mln)' : ' (млн)'}</h2><Bars months={r.months} cur="UZS" now={month} /></>}{usd && <><h2 style={{ marginTop: uzs ? 18 : 0 }}>{t.byMonthUsd}</h2><Bars months={r.months} cur="USD" now={month} /></>}<div className="legend"><span><i className="in" />{t.came}</span><span><i className="out" />{t.went}</span></div></section>}
-      {any(r.in) ? <section><h2>{t.whereFrom}</h2>{list(r.income)}</section> : null}
-      {any(r.out) ? <section><h2>{t.whereTo}</h2>{list(r.spent)}</section> : null}
-      {r.flats.length > 0 && <section><h2>{t.perFlat}</h2>{r.flats.map((f) => <div className="row" key={f.flat}><span>{f.flat}</span><b>{[['in', '+', 'blue'], ['out', '−', 'red']].flatMap(([k, sign, tone]) => ['UZS', 'USD'].filter((c) => f[k][c]).map((c) => <span key={k + c} className={tone} style={{ display: 'block', whiteSpace: 'nowrap' }}>{sign} {t.money(f[k][c], c)}</span>))}</b></div>)}</section>}
+      <div className="tenant netcard"><div>{t.rentGot}</div><div className="big"><Sums v={r.in} empty={t.money(0, 'UZS')} /></div></div>
+      {(uzs || usd) && <section>{uzs && <><h2>{t.byMonth}{t.lang === 'uz' ? ' (mln)' : ' (млн)'}</h2><Bars months={r.months} cur="UZS" now={month} /></>}{usd && <><h2 style={{ marginTop: uzs ? 18 : 0 }}>{t.byMonthUsd}</h2><Bars months={r.months} cur="USD" now={month} /></>}</section>}
+      {r.flats.length > 0 && <section><h2>{t.perFlat}</h2>{r.flats.map((f) => <Row key={f.flat} k={f.flat} v={<Sums v={f.in} />} />)}</section>}
       <section><h2>{t.nowState}</h2>
         <Row k={t.expected} v={<Sums v={r.expected} empty={t.no} />} />
         <Row k={`${t.lentTo}: ${t.byRent.toLowerCase()}`} v={<Sums v={r.rent_debt} empty={t.no} />} />
@@ -150,31 +132,6 @@ function Report() {
         <Row k={t.borrowedFrom} v={<Sums v={r.borrowed} empty={t.no} />} />
         {any(settled) ? <Row k={t.ifSettled} v={signed(settled)} /> : null}
         <Row k={t.deposits} v={<Sums v={r.deposits} empty={t.no} />} /><small>{t.depositNote}</small></section>
-    </>
-  );
-}
-
-export function EntryForm({ kind, flat }) {
-  const { t, me, say, back } = useApp();
-  const money = useMoney();
-  const [f, set] = useState({ category: CATS[kind][0], on: me.today, note: '', flat_id: flat?.id ?? null });
-  const [bad, setBad] = useState(false);
-  const put = (k) => (v) => set((o) => ({ ...o, [k]: v }));
-  const save = async () => {
-    if (!money.amount || !f.on) { setBad(true); say(t.e_required, true); return; }
-    await api('/entries', { method: 'POST', body: { ...f, kind, amount: money.amount, currency: money.currency } });
-    if (!flat) lastTab = 'records';
-    say(t.saved); back();
-  };
-  return (
-    <>
-      <Top title={kind === 'in' ? t.income : t.expense} sub={flat?.title} />
-      <div className="pad">{money.field(t.amount, bad)}
-        <div className="field"><label>{kind === 'in' ? t.fromWhat : t.forWhat}</label><div className="chips" role="group">{CATS[kind].map((c) => <button type="button" key={c} aria-pressed={f.category === c} onClick={() => put('category')(c)}>{t['c_' + c]}</button>)}</div></div>
-        {!flat && <FlatPick value={f.flat_id} set={put('flat_id')} />}
-        <Input label={t.when} type="date" max={me.today} error={bad && !f.on} value={f.on} set={put('on')} />
-        <Input label={t.note} value={f.note} set={put('note')} maxLength={1000} /></div>
-      <div className="foot"><Act run={save}>{t.record}</Act></div>
     </>
   );
 }

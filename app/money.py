@@ -1,4 +1,4 @@
-"""Второй этап: приход и расход, долги с людьми, отчёт, напоминания."""
+"""Деньги: полученная аренда, долги с людьми, отчёт. И напоминания."""
 from datetime import date, datetime, time
 from typing import Annotated, Literal
 
@@ -7,27 +7,16 @@ from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
-from .api import Amount, Boss, S, need_flat, pay_out, totals
+from .api import Amount, Boss, S, need_flat, totals
 from .config import config
 from .logic import guess_currency, month_back
-from .models import Entry, Lease, Loan, LoanReturn, Payment, Reminder
+from .models import Lease, Loan, LoanReturn, Payment, Reminder
 from .service import leases, loan_left, loans, log, now, reminders, state, today
-from .views import entries, entry_out, loan_out, reminder_out
+from .views import loan_out, reminder_out
 
 money_api = APIRouter(prefix="/api")
 Currency = Literal["USD", "UZS"] | None
 Note = Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)]
-CATEGORIES = {"in": ("salary", "sale", "other"), "out": ("repair", "utility", "tax", "furniture", "family", "transport", "other")}
-
-
-class EntryIn(BaseModel):
-    kind: Literal["in", "out"]
-    amount: Amount
-    currency: Currency = None
-    on: date | None = None
-    category: str = "other"
-    note: Note = ""
-    flat_id: int | None = None
 
 
 class LoanIn(BaseModel):
@@ -59,39 +48,13 @@ async def rent_payments(s, *where) -> list[Payment]:
                                  .order_by(Payment.paid_on.desc(), Payment.id.desc()))).all())
 
 
-# ---------- записи ----------
+# ---------- оплаты аренды ----------
 
 @money_api.get("/ledger")
 async def ledger(w: Boss, s: S):
-    """Все движения денег вместе: оплаты аренды и записи отца."""
-    rent = [dict(type="rent", key=f"p{p.id}", on=p.paid_on, kind="in", currency=p.lease.currency, flat_id=p.lease.flat_id,
-                 flat=p.lease.flat.title, name=p.lease.tenant_name, **{k: v for k, v in pay_out(p).items() if k in ("id", "amount", "source")})
-            for p in (await rent_payments(s))[:200]]
-    own = [dict(type="entry", key=f"e{e.id}", **entry_out(e)) for e in (await entries(s))[:200]]
-    return sorted(rent + own, key=lambda r: (r["on"], r["key"]), reverse=True)[:200]
-
-
-@money_api.post("/entries", status_code=201)
-async def entry_add(body: EntryIn, w: Boss, s: S):
-    if body.category not in CATEGORIES[body.kind]:
-        raise HTTPException(422, "category")
-    if body.flat_id:
-        await need_flat(s, body.flat_id)
-    e = Entry(**body.model_dump() | dict(currency=body.currency or guess_currency(body.amount), on=body.on or today()))
-    s.add(e)
-    await s.commit()
-    return entry_out((await entries(s, Entry.id == e.id))[0])
-
-
-@money_api.delete("/entries/{entry_id}")
-async def entry_cancel(entry_id: int, w: Boss, s: S):
-    e = await s.get(Entry, entry_id)
-    if not e or e.cancelled:
-        raise HTTPException(404, "not_found")
-    e.cancelled = True
-    log(s, w.user.tg_id, "entry_cancelled", entry=e.id, amount=e.amount)
-    await s.commit()
-    return {"ok": True}
+    """Полученная аренда, новое сверху."""
+    return [dict(id=p.id, on=p.paid_on, amount=p.amount, source=p.source, currency=p.lease.currency, flat_id=p.lease.flat_id,
+                 flat=p.lease.flat.title, name=p.lease.tenant_name) for p in (await rent_payments(s))[:200]]
 
 
 # ---------- долги ----------
@@ -213,37 +176,22 @@ async def report(w: Boss, s: S, month: Annotated[str | None, Query(pattern=r"^20
     start = date.fromisoformat(month + "-01") if month else today().replace(day=1)
     first, end = month_back(start, 5), month_back(start, -1)
     rent = await rent_payments(s, Payment.paid_on >= first, Payment.paid_on < end)
-    own = await entries(s, Entry.on >= first, Entry.on < end)
-    # Единый список: (дата, приход или расход, валюта, сумма, статья, квартира)
-    rows = [(p.paid_on, "in", p.lease.currency, p.amount, "rent", p.lease.flat.title) for p in rent]
-    rows += [(e.on, e.kind, e.currency, e.amount, e.category, e.flat.title if e.flat else None) for e in own]
-    this = [r for r in rows if r[0] >= start]
+    rows = [(p.paid_on, p.lease.currency, p.amount, p.lease.flat.title) for p in rent]
 
-    def total(items, kind):
-        return totals((r[2], r[3]) for r in items if r[1] == kind)
+    def total(items):
+        return totals((r[1], r[2]) for r in items)
 
-    def group(kind, by):
-        keys = {}
-        for r in this:
-            if r[1] == kind and r[by]:
-                keys.setdefault(r[by], []).append((r[2], r[3]))
-        return {k: totals(v) for k, v in keys.items()}
+    def between(a, b):
+        return [r for r in rows if a <= r[0] < b]
 
-    came, went = total(this, "in"), total(this, "out")
-    months = []
-    for i in range(5, -1, -1):
-        a, b = month_back(start, i), month_back(start, i - 1)
-        part = [r for r in rows if a <= r[0] < b]
-        months.append({"month": f"{a:%Y-%m}", "in": total(part, "in"), "out": total(part, "out")})
-    by_in, by_out = group("in", 5), group("out", 5)
-    zero = totals([])
+    this = between(start, end)
+    months = [{"month": f"{month_back(start, i):%Y-%m}", "in": total(between(month_back(start, i), month_back(start, i - 1)))} for i in range(5, -1, -1)]
     active = await leases(s, Lease.status == "active")
     await s.commit()
     every = await loans(s)
     return {
-        "month": f"{start:%Y-%m}", "in": came, "out": went, "net": {c: came[c] - went[c] for c in came},
-        "income": group("in", 4), "spent": group("out", 4), "months": months,
-        "flats": [{"flat": f, "in": by_in.get(f, zero), "out": by_out.get(f, zero)} for f in sorted(by_in.keys() | by_out.keys())],
+        "month": f"{start:%Y-%m}", "in": total(this), "months": months,
+        "flats": [{"flat": f, "in": total(r for r in this if r[3] == f)} for f in sorted({r[3] for r in this})],
         "expected": totals((x.currency, x.price) for x in active),
         "rent_debt": totals((x.currency, state(x).debt) for x in await leases(s)),
         "deposits": totals((x.currency, x.deposit) for x in active),
