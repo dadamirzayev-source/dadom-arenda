@@ -18,7 +18,7 @@ from .vault import vault
 cabinet_api = APIRouter(prefix="/api/cabinets")
 # Какие кабинеты приложение умеет читать. Остальные добавим, когда увидим их страницы
 Kind = Literal["electricity"]
-EVERY, RETRY, AGAIN = timedelta(hours=20), timedelta(hours=1), timedelta(minutes=2)
+EVERY, RETRY, AGAIN = timedelta(hours=4), timedelta(hours=1), timedelta(minutes=2)
 # После отказа сами не повторяем: несколько неверных паролей подряд могут закрыть кабинет
 STOP = ("login", "account")
 

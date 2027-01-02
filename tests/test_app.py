@@ -351,3 +351,28 @@ async def test_low_balance_once_a_day(api, make, join, clock, sent):
     assert len(low()) == 2
     cfg = await api(OWNER, "GET", "/settings")
     assert (await api(OWNER, "PUT", "/settings", json=cfg | {"bill_low": 0}))["bill_low"] == 0
+
+
+async def test_low_balance_found_after_ten(api, make, join, clock, sent):
+    """До 10:00 никто не заходил: по вчерашнему балансу молчим, после проверки пишем сразу и один раз."""
+    from app.db import Session
+    from app.models import Flat
+    x = await make()
+    await join(AZIZ)
+
+    async def put(amount, at):
+        async with Session() as s:
+            (await s.get(Flat, x["flat_id"])).balances = {"electricity": {"amount": amount, "at": at}}
+            await s.commit()
+
+    def low():
+        return sum(i == AZIZ and "Пополните" in m for i, m, _ in sent)
+    await put(20_000, "2027-01-01T22:00+05:00")
+    await tick(clock, "2027-01-02 10:00")
+    assert low() == 0
+    await put(20_000, "2027-01-02T14:20+05:00")
+    await tick(clock, "2027-01-02 14:21")
+    assert low() == 1
+    await put(10_000, "2027-01-02T18:30+05:00")
+    await tick(clock, "2027-01-02 18:31")
+    assert low() == 1

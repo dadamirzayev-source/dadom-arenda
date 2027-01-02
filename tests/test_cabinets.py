@@ -43,8 +43,9 @@ async def test_balance_reaches_everyone(api, phone, clock):
     assert f["cabinets"]["electricity"]["state"] == "ok" and "рет" not in str(f)
     async with Session() as s:
         assert "А, свет: долг <b>85" in await digest(s, "ru", {})
+    clock.set("2027-01-01 15:59")
     assert await phone("/next") is None
-    clock.set("2027-01-02 12:00")
+    clock.set("2027-01-01 16:01")  # прошло 4 часа
     assert (await phone("/next"))["flat_id"] == a
 
 

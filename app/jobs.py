@@ -20,7 +20,7 @@ from .service import (claimed, free_flats, get_settings, leases, loan_left, loan
 from .texts import day, days, money, t
 
 CONTRACT_DAYS = (30, 7, 1)
-FRESH = 3  # дней: по более старому балансу арендатора не беспокоим
+FRESH = 0  # дней: пишем только по сегодняшнему балансу. Проверили после 10:00, сообщение уйдёт в ту же минуту
 
 
 async def once(s: AsyncSession, key: str, tg_id: int, text: str, markup=None) -> None:
